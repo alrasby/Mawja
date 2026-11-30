@@ -3,6 +3,11 @@ name: Build Mawja
 on:
   workflow_dispatch:
     inputs:
+      expected_sha:
+        description: 'Optional exact approved main commit SHA (automation guard)'
+        required: false
+        default: ''
+        type: string
       build_type:
         description: 'Build type'
         required: true
@@ -19,6 +24,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Verify exact approved main revision
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$EXPECTED_SHA" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] ||
+              { echo "::error::Approved revision is no longer main; request again"; exit 1; }
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -98,7 +113,7 @@ jobs:
 
   release:
     needs: [build, runtime-profile]
-    if: inputs.build_type == 'release' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[play-release]'))
+    if: github.ref == 'refs/heads/main' && (inputs.build_type == 'release' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[play-release]')))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -145,13 +160,13 @@ jobs:
           python scripts/verify-release.py "$RUNNER_TEMP/upload-cert.der"
       - uses: actions/upload-artifact@v4
         with:
-          name: Mawja-release
+          name: Mawja-release-candidate
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 90
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Mawja-Google-Play
+          name: Mawja-Google-Play-candidate
           path: app/build/outputs/bundle/release/app-release.aab
           retention-days: 90
           if-no-files-found: error
@@ -167,14 +182,14 @@ jobs:
 
   release-smoke:
     needs: release
-    if: inputs.build_type == 'release' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[play-release]'))
+    if: github.ref == 'refs/heads/main' && (inputs.build_type == 'release' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[play-release]')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Mawja-release
+          name: Mawja-release-candidate
           path: release-apk
       - name: Enable KVM
         run: |
@@ -199,3 +214,34 @@ jobs:
             release-smoke/
             runtime-report/
           retention-days: 90
+
+  publish-verified:
+    needs: [release, release-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mawja-release-candidate
+          path: verified/apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mawja-Google-Play-candidate
+          path: verified/aab
+      - name: Require both signed files after runtime acceptance
+        run: |
+          set -euo pipefail
+          test -s verified/apk/app-release.apk
+          test -s verified/aab/app-release.aab
+          sha256sum verified/apk/app-release.apk verified/aab/app-release.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mawja-release
+          path: verified/apk/app-release.apk
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mawja-Google-Play
+          path: verified/aab/app-release.aab
+          retention-days: 90
+          if-no-files-found: error
