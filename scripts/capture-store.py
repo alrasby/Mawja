@@ -99,6 +99,18 @@ def set_arabic():
     global lang,L
     settings_hub();key('settings_appearance',click=True);key('language',click=True);find('العربية',click=True);time.sleep(3)
     lang='ar';L=labels('ar');nav('tab_home')
+# A short follow-up captures the hub itself after the language dialog restores
+# its previous Appearance subpage. Reuse the same unmodified signed APK.
+import sys
+if '--settings-only' in sys.argv:
+    try:
+        restart();settings_hub();snap('20-settings')
+        set_arabic();settings_hub();key('refine_back_settings',click=True);snap('20-settings')
+    finally:
+        (OUT/'capture-report.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
+        (OUT/'crashes.txt').write_bytes(adb('logcat','-d','-b','crash'))
+    raise SystemExit(0)
+
 try:
     adb('shell','am','start','-W','-n',APP+'/.MainActivity');time.sleep(12)
     # Use the public appearance controls, rather than changing app preferences.
