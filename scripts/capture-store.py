@@ -31,9 +31,14 @@ def labels(code):
     return d
 L=labels('en')
 def key(k,**kw):return find(L[k],**kw)
-def nav(k):key(k,click=True,bottom=True);time.sleep(2)
+def restart():
+    adb('shell','am','force-stop',APP);adb('shell','am','start','-W','-n',APP+'/.MainActivity');time.sleep(3)
+def nav(k):
+    try:key(k,click=True,bottom=True)
+    except AssertionError:restart();key(k,click=True,bottom=True)
+    time.sleep(2)
 def snap(name,wait=2):
-    time.sleep(wait);d=OUT/lang;d.mkdir(exist_ok=True)
+    time.sleep(wait);tree();d=OUT/lang;d.mkdir(exist_ok=True)
     (d/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
     (d/(name+'.xml')).write_bytes(adb('exec-out','cat','/sdcard/store-ui.xml'))
     results.append({'language':lang,'screen':name,'status':'captured'})
@@ -66,11 +71,15 @@ def capture_device():
     # Samples are real generated files in the emulator, clearly named Demo.
     try:
         find('MawjaDemo',click=True);snap('06-folder-files');key('play_all',click=True)
-        time.sleep(2);back();nav('tab_home')
+        time.sleep(2);nav('tab_home')
         # Mini-player is the content row immediately above the floating navigation.
-        adb('shell','input','tap',440,1570);time.sleep(1)
+        for title in ['Evening Demo','Morning Demo']:
+            try:find(title,click=True,bottom=True,attempts=1);break
+            except AssertionError:pass
+        time.sleep(1)
         key('favorite',click=True);snap('07-player');key('sleep_timer',click=True);snap('08-sleep-timer');back();key('close',click=True)
-    except Exception as e:results.append({'language':lang,'screen':'player','status':'failed','error':str(e)})
+    except Exception as e:
+        results.append({'language':lang,'screen':'player','status':'failed','error':str(e)});snap('diagnostic-player',0);restart()
 def capture_radio():
     nav('tab_radio')
     for k,name in [('filter_local','10-radio-local'),('filter_world','11-radio-world'),('filter_news','12-radio-news'),('music','13-radio-music'),('radio_sports','14-radio-sports'),('radio_talk','15-radio-talk'),('radio_culture','16-radio-culture'),('filter_quran','17-radio-quran')]:
