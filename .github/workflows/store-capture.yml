@@ -1,0 +1,63 @@
+name: Capture real store screenshots
+on:
+  push:
+    branches: [design/store-capture-57]
+    paths: [scripts/capture-store.py, .github/workflows/store-capture.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mawja-release
+          run-id: 46562964860
+          github-token: ${{ github.token }}
+          path: signed-apk
+      - name: Prepare clearly labelled local demo files
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          mkdir -p demo
+          ffmpeg -v error -f lavfi -i 'sine=frequency=440:duration=60' -metadata title='Morning Demo' -metadata artist='Mawja Demo' -metadata album='Mawja Demo' demo/morning.mp3
+          ffmpeg -v error -f lavfi -i 'sine=frequency=330:duration=60' -metadata title='Evening Demo' -metadata artist='Mawja Demo' -metadata album='Mawja Demo' demo/evening.mp3
+          ffmpeg -v error -f lavfi -i 'testsrc2=size=640x360:rate=24:duration=12' -an -metadata title='Video Demo' -c:v libx264 -preset ultrafast demo/video-demo.mp4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb shell wm size 1080x1920
+            adb shell wm density 420
+            adb install signed-apk/*.apk
+            adb shell pm grant com.mawja.player android.permission.READ_MEDIA_AUDIO
+            adb shell pm grant com.mawja.player android.permission.READ_MEDIA_VIDEO
+            adb shell pm grant com.mawja.player android.permission.ACCESS_COARSE_LOCATION
+            adb emu geo fix 58.4059 23.5880
+            adb shell mkdir -p '/sdcard/Music/MawjaDemo' '/sdcard/Movies/MawjaDemo'
+            adb push demo/morning.mp3 '/sdcard/Music/MawjaDemo/morning.mp3'
+            adb push demo/evening.mp3 '/sdcard/Music/MawjaDemo/evening.mp3'
+            adb push demo/video-demo.mp4 '/sdcard/Movies/MawjaDemo/video-demo.mp4'
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Music/MawjaDemo/morning.mp3'
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Music/MawjaDemo/evening.mp3'
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Movies/MawjaDemo/video-demo.mp4'
+            adb shell settings put global sysui_demo_allowed 1
+            adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+            adb logcat -c
+            python3 scripts/capture-store.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Mawja-real-screenshots-1080
+          path: store-captures/
+          retention-days: 90
+          if-no-files-found: error
