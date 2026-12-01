@@ -1,9 +1,6 @@
 # Project state — 2026-12-01
-
-Baseline main243fd09, last verified signed build56/sourcef0d9e89. Play Console rejected56: android.hardware.type.automotive (even required=false) conflicts with com.google.android.gms.car.application.
-
-Build57 removes the Automotive OS hardware declaration from the phone manifest, preserving Android Auto metadata, media descriptor and exported media browser service. A separate Automotive OS package/module is outside this fix. Same applicationId and existing upload key.
-
-Changed: app/src/main/AndroidManifest.xml, app/build.gradle.kts, scripts/verify-release.py, scripts/test-verify-release.py. Release guard checks final AAB manifest and APK badging, rejects automotive hardware, and requires Auto metadata and an exported MediaBrowserService. Added regression cases for optional/required automotive conflicts and missing Auto integration.
-
-Local checks: 13 release-verification tests and6 media-session-state tests passed; git diff --check passed. CI, signed artifact verification and signed smoke pending. Do not deliver57 or claim Play acceptance until corresponding evidence. No physical car test or Play upload performed. Next: follow [play-release] CI through publish-verified, download/check hashes/certificate and deliver APK/AAB57 to user to replace rejected56. Preserve icon/background56.
+Verified signed build57 (1.0.0, com.mawja.player), source538b0802d5c1ca7ce8b7eb262f3d022ef74fce94. CI46562964860 succeeded: build, runtime-profile, release, release-smoke, publish-verified.
+Play rejected56 because optional android.hardware.type.automotive conflicted with Android Auto metadata. Removed the feature from the phone manifest; retained metadata, media descriptor and exported MediaBrowserService. Android Automotive OS needs a separate target; not added here. Icons/playback unchanged.
+Changed: app/src/main/AndroidManifest.xml, app/build.gradle.kts, scripts/verify-release.py, scripts/test-verify-release.py. Added final APK/AAB checks and five rejection cases (optional/required feature, APK feature, missing Auto metadata, missing browser service).
+Local:13 release guard and6 media-session tests passed; diff check and source Auto descriptor check passed. CI build/instrumentation/UI/runtime/signing/signed smoke all passed. Downloaded AAB manifest and APK badging independently confirm no automotive feature and Auto metadata present; existing certificate retained.
+Delivered signed APK/AAB57, hashes matched report. Details doc/PLAY_MANIFEST_FIX_57.md. Next: user removes rejected56 upload and uploads57 to internal testing. Actual Play acceptance and real car test remain unconfirmed; no Play publish performed.
