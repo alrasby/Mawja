@@ -15,7 +15,7 @@ class ReleaseVerificationTest(unittest.TestCase):
             (r/"apk-signature.txt").write_text("Signer #1 certificate SHA-256 digest: "+digest)
             (r/"bundle-certificate.txt").write_text("SHA256: "+":".join(digest[i:i+2] for i in range(0,len(digest),2)))
             (r/"bundle-signature.txt").write_text("jar verified.")
-            (r/"bundle-manifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mawja.player" android:versionCode="47"><application android:debuggable="false"/></manifest>')
+            (r/"bundle-manifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mawja.player" android:versionCode="47"><application android:debuggable="false"><meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/><service android:name=".playback.PlaybackService" android:exported="true"><intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter></service></application></manifest>')
             if change:change(r)
             result=subprocess.run([sys.executable,str(SCRIPT),str(p/"cert.der")],cwd=p,capture_output=True,text=True)
             return result.returncode
@@ -32,4 +32,14 @@ class ReleaseVerificationTest(unittest.TestCase):
     def test_rejects_debug_apk(self):self.assertNotEqual(0,self.run_check(lambda r:(r/"apk-badging.txt").write_text((r/"apk-badging.txt").read_text()+"\napplication-debuggable")))
     def test_rejects_debug_bundle(self):self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace('debuggable="false"','debuggable="true"'))))
     def test_rejects_wrong_bundle_version(self):self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace('versionCode="47"','versionCode="46"'))))
+    def test_rejects_optional_automotive_conflict(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("<application",'<uses-feature android:name="android.hardware.type.automotive" android:required="false"/><application'))))
+    def test_rejects_required_automotive_conflict(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("<application",'<uses-feature android:name="android.hardware.type.automotive" android:required="true"/><application'))))
+    def test_rejects_automotive_in_apk(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"apk-badging.txt").write_text((r/"apk-badging.txt").read_text()+"\nuses-feature-not-required: name='android.hardware.type.automotive'")))
+    def test_rejects_missing_android_auto_metadata(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("com.google.android.gms.car.application","removed.car.application"))))
+    def test_rejects_missing_media_browser(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("android.media.browse.MediaBrowserService","removed.MediaBrowserService"))))
 if __name__=="__main__":unittest.main()

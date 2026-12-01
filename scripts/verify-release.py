@@ -23,10 +23,18 @@ android="{http://schemas.android.com/apk/res/android}"
 assert manifest.get("package")==m[1] and int(manifest.get(android+"versionCode"))==expected_code,"Bundle package/version mismatch"
 application=manifest.find("application")
 assert application is not None and application.get(android+"debuggable","false")=="false","Bundle is debuggable"
+# This is the phone/Android Auto bundle. Automotive OS requires its own manifest.
+assert "android.hardware.type.automotive" not in badging,"Phone APK declares Automotive OS hardware"
+assert not any(node.get(android+"name")=="android.hardware.type.automotive" for node in manifest.findall("uses-feature")),"Phone bundle declares Automotive OS hardware, even when required=false"
+auto_metadata=[node for node in application.findall("meta-data") if node.get(android+"name")=="com.google.android.gms.car.application"]
+assert len(auto_metadata)==1 and auto_metadata[0].get(android+"resource"),"Android Auto metadata missing"
+services=application.findall("service")
+assert any(node.get(android+"exported")=="true" and any(action.get(android+"name")=="android.media.browse.MediaBrowserService" for action in node.findall("intent-filter/action")) for node in services),"Exported Android Auto media browser service missing"
 def info(p):
     return {"file":p.name,"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
 result={"applicationId":m[1],"versionCode":int(m[2]),"versionName":m[3],
         "debuggable":False,"certificateSha256":expected_cert,
+        "androidAutoDeclared":True,"automotiveHardwareDeclared":False,
         "apk":info(apk),"aab":info(aab),"apkAndBundleCertificateMatch":True}
 (folder/"release-verification.json").write_text(json.dumps(result,indent=2)+"\n")
 print(json.dumps(result,indent=2))

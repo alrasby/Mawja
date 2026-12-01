@@ -16,10 +16,6 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <uses-feature
-        android:name="android.hardware.type.automotive"
-        android:required="false" />
-
     <queries>
         <package android:name="com.google.android.projection.gearhead" />
     </queries>
