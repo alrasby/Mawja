@@ -21,6 +21,12 @@ assert "jar verified" in (folder/"bundle-signature.txt").read_text(),"AAB signat
 manifest=ET.parse(folder/"bundle-manifest.xml").getroot()
 android="{http://schemas.android.com/apk/res/android}"
 assert manifest.get("package")==m[1] and int(manifest.get(android+"versionCode"))==expected_code,"Bundle package/version mismatch"
+# Region selection needs approximate location only, including in merged artifacts.
+apk_permissions=(folder/"permissions.txt").read_text()
+assert "android.permission.ACCESS_FINE_LOCATION" not in apk_permissions,"APK declares unnecessary precise location"
+bundle_permissions={node.get(android+"name") for node in manifest.findall("uses-permission")}
+assert "android.permission.ACCESS_FINE_LOCATION" not in bundle_permissions,"Bundle declares unnecessary precise location"
+assert "android.permission.ACCESS_COARSE_LOCATION" in apk_permissions and "android.permission.ACCESS_COARSE_LOCATION" in bundle_permissions,"Approximate location permission missing"
 application=manifest.find("application")
 assert application is not None and application.get(android+"debuggable","false")=="false","Bundle is debuggable"
 # This is the phone/Android Auto bundle. Automotive OS requires its own manifest.
@@ -34,6 +40,7 @@ def info(p):
     return {"file":p.name,"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
 result={"applicationId":m[1],"versionCode":int(m[2]),"versionName":m[3],
         "debuggable":False,"certificateSha256":expected_cert,
+        "approximateLocationOnly":True,
         "androidAutoDeclared":True,"automotiveHardwareDeclared":False,
         "apk":info(apk),"aab":info(aab),"apkAndBundleCertificateMatch":True}
 (folder/"release-verification.json").write_text(json.dumps(result,indent=2)+"\n")

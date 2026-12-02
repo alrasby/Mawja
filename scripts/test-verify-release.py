@@ -11,15 +11,22 @@ class ReleaseVerificationTest(unittest.TestCase):
             for path in ["app/build/outputs/apk/release/app-release.apk","app/build/outputs/bundle/release/app-release.aab"]:
                 f=p/path;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(b"artifact")
             r=p/"release-report"
+            (r/"permissions.txt").write_text("uses-permission: android.permission.ACCESS_COARSE_LOCATION")
             (r/"apk-badging.txt").write_text("package: name='com.mawja.player' versionCode='47' versionName='1.0.0'")
             (r/"apk-signature.txt").write_text("Signer #1 certificate SHA-256 digest: "+digest)
             (r/"bundle-certificate.txt").write_text("SHA256: "+":".join(digest[i:i+2] for i in range(0,len(digest),2)))
             (r/"bundle-signature.txt").write_text("jar verified.")
-            (r/"bundle-manifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mawja.player" android:versionCode="47"><application android:debuggable="false"><meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/><service android:name=".playback.PlaybackService" android:exported="true"><intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter></service></application></manifest>')
+            (r/"bundle-manifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mawja.player" android:versionCode="47"><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application android:debuggable="false"><meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/><service android:name=".playback.PlaybackService" android:exported="true"><intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter></service></application></manifest>')
             if change:change(r)
             result=subprocess.run([sys.executable,str(SCRIPT),str(p/"cert.der")],cwd=p,capture_output=True,text=True)
             return result.returncode
     def test_accepts_matching_release(self):self.assertEqual(0,self.run_check())
+    def test_rejects_precise_location_in_apk(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"permissions.txt").write_text((r/"permissions.txt").read_text()+"\nuses-permission: android.permission.ACCESS_FINE_LOCATION")))
+    def test_rejects_precise_location_in_bundle(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("<application", '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><application'))))
+    def test_rejects_missing_approximate_location(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("android.permission.ACCESS_COARSE_LOCATION","removed.permission"))))
     def test_accepts_modern_v2_signer(self):
         def modern(r):
             p=r/"apk-signature.txt"
