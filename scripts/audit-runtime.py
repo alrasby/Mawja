@@ -23,6 +23,7 @@ def tap(label):
         if label in (n.get('text'),n.get('content-desc')):
             a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')));adb('shell','input','tap',str((a+c)//2),str((b+d)//2));time.sleep(.5);return
     raise AssertionError('Missing '+label)
+(root/'device.txt').write_text(adb('shell','getprop','ro.product.model')+adb('shell','getprop','ro.build.version.release')+adb('shell','getprop','ro.build.version.sdk'))
 launch()
 if stage=='baseline':
     assert source_checked('Audius');tap('Audius');assert not source_checked('Audius')
@@ -35,7 +36,8 @@ time.sleep(5);snapshot('idle')
 audio=pathlib.Path('audit.wav')
 with wave.open(str(audio),'wb') as w:
     w.setparams((1,2,8000,0,'NONE','not compressed'))
-    w.writeframes(b''.join(struct.pack('<h',int(math.sin(i*2*math.pi*440/8000)*1500)) for i in range(8000*240)))
+    pattern=b''.join(struct.pack('<h',int(math.sin(i*2*math.pi*440/8000)*1500)) for i in range(8000))
+    w.writeframes(pattern*600)
 adb('push',str(audio),'/sdcard/Music/MawjaAudit.wav')
 adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Music/MawjaAudit.wav')
 media=''
@@ -53,7 +55,7 @@ for _ in range(15):
     time.sleep(1)
 assert playing(),'Local playback did not start'
 snapshot('playing')
-adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(15)
+adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(60 if stage=='baseline' else 180)
 assert playing(),'Native audio stopped in background';snapshot('background')
 launch()
 for _ in range(4):
