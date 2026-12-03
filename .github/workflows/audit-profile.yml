@@ -1,0 +1,48 @@
+name: Signed APK CPU comparison
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profile:
+    if: contains(github.event.head_commit.message, '[audit-only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mawja-release
+          path: baseline-apk
+          run-id: 46817699309
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mawja-release
+          path: updated-apk
+          run-id: 47147060265
+          github-token: ${{ github.token }}
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Sample same signed APKs with equal observation windows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install baseline-apk/*.apk
+            python scripts/audit-cpu.py baseline
+            adb install -r updated-apk/*.apk
+            python scripts/audit-cpu.py updated
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Mawja-CPU-comparison
+          path: cpu-report/
+          retention-days: 90

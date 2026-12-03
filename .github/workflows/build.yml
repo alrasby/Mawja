@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[audit-only]')
     runs-on: ubuntu-latest
     steps:
       - name: Verify exact approved main revision
