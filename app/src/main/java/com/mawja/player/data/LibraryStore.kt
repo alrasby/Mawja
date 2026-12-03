@@ -1,5 +1,6 @@
 package com.mawja.player.data
 
+import com.mawja.player.security.isStationUrl
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -47,12 +48,13 @@ class LibraryStore(private val context: Context) {
     }
 
     suspend fun addCustomStation(name: String, url: String) {
+        require(isStationUrl(url)) { "Invalid station URL" }
         val clean = url.trim()
         val host = runCatching { java.net.URI(clean).host }.getOrNull().orEmpty()
         val track = Track(
             id = "custom:" + UUID.randomUUID(),
             source = SourceType.RADIO,
-            title = name.trim().ifBlank { host.ifBlank { clean } },
+            title = name.trim().take(512).ifBlank { host.ifBlank { clean } },
             subtitle = host,
             streamUrl = clean,
             isLive = true,

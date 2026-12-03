@@ -37,7 +37,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 37
-        versionCode = 58
+        versionCode = 59
         versionName = "1.0.0"
         buildConfigField("String", "AUDIUS_API_KEY", "\"$audiusKey\"")
         buildConfigField("String", "YOUTUBE_DATA_API_KEY", "\"$youtubeDataApiKey\"")
@@ -152,4 +152,16 @@ dependencies {
 
     // YouTube extraction (GPLv3 library: this makes the app GPLv3 too)
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+}
+
+// Exact resolved production inventory, including transitive modules, for reproducible audits.
+tasks.register("writeAuditDependencies") {
+    doLast {
+        val destination = layout.buildDirectory.file("reports/audit/dependencies.tsv").get().asFile
+        destination.parentFile.mkdirs()
+        destination.writeText(configurations.getByName("releaseRuntimeClasspath")
+            .resolvedConfiguration.resolvedArtifacts
+            .map { it.moduleVersion.id }.distinctBy { it.toString() }
+            .sortedBy { it.toString() }.joinToString("\n") { "${it.group}\t${it.name}\t${it.version}" } + "\n")
+    }
 }

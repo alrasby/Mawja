@@ -1,5 +1,6 @@
 package com.mawja.player
 
+import com.mawja.player.security.PlayerWebPolicy
 import android.os.Bundle
 import android.net.Uri
 import android.graphics.Color
@@ -63,14 +64,13 @@ class YouTubeFallbackActivity : ComponentActivity() {
             settings.setSupportZoom(false)
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
-                    val host = request.url.host.orEmpty().lowercase()
-                    return request.url.scheme != "https" || host !in setOf(
-                        "mawjaplay-bumwjcee.manus.space",
-                        "www.youtube.com",
-                        "youtube.com",
-                        "www.youtube-nocookie.com",
-                        "youtube-nocookie.com",
-                    )
+                    return !PlayerWebPolicy.allowsNavigation(request.url.toString())
+                }
+                override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                    if (PlayerWebPolicy.isHostingTelemetry(request.url.toString())) {
+                        return android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf()))
+                    }
+                    return super.shouldInterceptRequest(view, request)
                 }
             }
             webChromeClient = WebChromeClient()
@@ -102,6 +102,16 @@ class YouTubeFallbackActivity : ComponentActivity() {
                 }
             }
         })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView?.onResume()
+    }
+
+    override fun onPause() {
+        webView?.onPause()
+        super.onPause()
     }
 
     override fun onDestroy() {

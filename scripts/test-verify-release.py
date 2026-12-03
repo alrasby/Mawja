@@ -16,11 +16,17 @@ class ReleaseVerificationTest(unittest.TestCase):
             (r/"apk-signature.txt").write_text("Signer #1 certificate SHA-256 digest: "+digest)
             (r/"bundle-certificate.txt").write_text("SHA256: "+":".join(digest[i:i+2] for i in range(0,len(digest),2)))
             (r/"bundle-signature.txt").write_text("jar verified.")
-            (r/"bundle-manifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mawja.player" android:versionCode="47"><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application android:debuggable="false"><meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/><service android:name=".playback.PlaybackService" android:exported="true"><intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter></service></application></manifest>')
+            (r/"bundle-manifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mawja.player" android:versionCode="47"><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application android:debuggable="false" android:allowBackup="false" android:usesCleartextTraffic="false"><meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/><service android:name=".playback.PlaybackService" android:exported="true"><intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter></service></application></manifest>')
             if change:change(r)
             result=subprocess.run([sys.executable,str(SCRIPT),str(p/"cert.der")],cwd=p,capture_output=True,text=True)
             return result.returncode
     def test_accepts_matching_release(self):self.assertEqual(0,self.run_check())
+    def test_rejects_unprotected_export(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("</application>", '<receiver android:name="unexpected.Receiver" android:exported="true"/></application>'))))
+    def test_rejects_backup(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace('allowBackup="false"','allowBackup="true"'))))
+    def test_rejects_unexpected_permission(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("<application", '<uses-permission android:name="android.permission.RECORD_AUDIO"/><application'))))
     def test_rejects_precise_location_in_apk(self):
         self.assertNotEqual(0,self.run_check(lambda r:(r/"permissions.txt").write_text((r/"permissions.txt").read_text()+"\nuses-permission: android.permission.ACCESS_FINE_LOCATION")))
     def test_rejects_precise_location_in_bundle(self):

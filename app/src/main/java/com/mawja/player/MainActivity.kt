@@ -62,6 +62,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as MawjaApp).container.player.setUiVisible(true)
+    }
+
+    override fun onStop() {
+        (application as MawjaApp).container.player.setUiVisible(false)
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

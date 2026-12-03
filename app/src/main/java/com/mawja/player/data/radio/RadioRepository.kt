@@ -1,5 +1,6 @@
 package com.mawja.player.data.radio
 
+import com.mawja.player.security.readTextLimited
 import android.content.Context
 import android.location.Geocoder
 import androidx.annotation.StringRes
@@ -485,7 +486,7 @@ class RadioRepository(private val context: Context, private val client: OkHttpCl
             .build()
         directoryClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            return response.body?.string() ?: throw IOException("Empty response")
+            return response.body?.readTextLimited() ?: throw IOException("Empty response")
         }
     }
 

@@ -91,6 +91,13 @@ class PlayerManager(
             },
             ContextCompat.getMainExecutor(context),
         )
+    }
+
+    /** Position polling serves the visible UI only; MediaSession owns background playback. */
+    fun setUiVisible(visible: Boolean) {
+        pollJob?.cancel()
+        pollJob = null
+        if (!visible || closed) return
         pollJob = scope.launch {
             while (isActive) {
                 val c = controller
@@ -209,7 +216,7 @@ class PlayerManager(
         sleepJob?.cancel()
         _state.update { it.copy(sleepRemainingMs = 0L) }
         if (minutes <= 0) return
-        val end = SystemClock.elapsedRealtime() + minutes * 60_000L
+        val end = SystemClock.elapsedRealtime() + minutes.toLong().coerceAtMost(1440L) * 60_000L
         sleepJob = scope.launch {
             while (true) {
                 val left = end - SystemClock.elapsedRealtime()

@@ -1,5 +1,6 @@
 package com.mawja.player.data.audius
 
+import com.mawja.player.security.readTextLimited
 import com.mawja.player.BuildConfig
 import com.mawja.player.data.SourceType
 import com.mawja.player.data.Track
@@ -136,7 +137,7 @@ class AudiusApi(private val client: OkHttpClient) {
         }
         client.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Audius HTTP ${response.code}")
-            return response.body?.string().orEmpty()
+            return response.body?.readTextLimited().orEmpty()
         }
     }
 

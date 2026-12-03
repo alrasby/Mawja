@@ -1,5 +1,6 @@
 package com.mawja.player.ui.screens
 
+import com.mawja.player.security.isStationUrl
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -107,7 +108,7 @@ fun LibraryScreen(onPodcasts: () -> Unit = {}) {
 private fun AddStationDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
-    val valid = url.trim().startsWith("https://", ignoreCase = true)
+    val valid = isStationUrl(url)
 
     GlassDialog(
         onDismissRequest = onDismiss,
@@ -116,13 +117,13 @@ private fun AddStationDialog(onDismiss: () -> Unit, onAdd: (String, String) -> U
             Column {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { name = it.take(512) },
                     label = { Text(stringResource(R.string.station_name)) },
                     singleLine = true,
                 )
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { url = it },
+                    onValueChange = { url = it.take(4096) },
                     label = { Text(stringResource(R.string.station_url)) },
                     singleLine = true,
                     modifier = Modifier.padding(top = 8.dp),

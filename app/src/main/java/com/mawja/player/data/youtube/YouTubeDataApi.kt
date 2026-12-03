@@ -1,5 +1,6 @@
 package com.mawja.player.data.youtube
 
+import com.mawja.player.security.readTextLimited
 import android.content.Context
 import com.mawja.player.data.PreferencesStore
 import com.mawja.player.data.SourceType
@@ -111,7 +112,7 @@ class YouTubeDataApi(
         return http.newCall(request)
             .execute()
             .use { response ->
-                val body = response.body?.string().orEmpty()
+                val body = response.body?.readTextLimited().orEmpty()
                 if (!response.isSuccessful) throw IOException("YouTube Data API HTTP ${response.code}")
                 json.parseToJsonElement(body).jsonObject
             }

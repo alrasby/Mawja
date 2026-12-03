@@ -1,5 +1,6 @@
 package com.mawja.player.data.youtube
 
+import com.mawja.player.security.readTextLimited
 import android.net.Uri
 import android.content.Context
 import com.mawja.player.data.PreferencesStore
@@ -154,7 +155,7 @@ object YouTubeSource {
                 .build()
             val page = client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("YouTube search HTTP ${response.code}")
-                parseSearchPage(json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject)
+                parseSearchPage(json.parseToJsonElement(response.body?.readTextLimited().orEmpty()).jsonObject)
             }
             result += page.tracks
             continuation = page.continuation ?: return@repeat
@@ -325,7 +326,7 @@ object YouTubeSource {
                         lastError = "HTTP ${response.code}"
                         return@use
                     }
-                    val root = json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+                    val root = json.parseToJsonElement(response.body?.readTextLimited().orEmpty()).jsonObject
                     val status = root["playabilityStatus"]?.jsonObject?.get("status")?.jsonPrimitive?.contentOrNull
                     val streaming = root["streamingData"]?.jsonObject
                     if (streaming == null) {
@@ -419,7 +420,7 @@ object YouTubeSource {
                     .build()
                 val root = pipedClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("Piped HTTP ${response.code}")
-                    json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+                    json.parseToJsonElement(response.body?.readTextLimited().orEmpty()).jsonObject
                 }
                 val audio = root["audioStreams"]?.jsonArray.orEmpty()
                     .mapNotNull { it.jsonObject }
@@ -479,7 +480,7 @@ private class OkHttpDownloader(private val client: OkHttpClient) : Downloader() 
                 response.code,
                 response.message,
                 response.headers.toMultimap(),
-                response.body?.string(),
+                response.body?.readTextLimited(8L * 1024 * 1024),
                 response.request.url.toString(),
             )
         }

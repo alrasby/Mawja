@@ -26,9 +26,24 @@ apk_permissions=(folder/"permissions.txt").read_text()
 assert "android.permission.ACCESS_FINE_LOCATION" not in apk_permissions,"APK declares unnecessary precise location"
 bundle_permissions={node.get(android+"name") for node in manifest.findall("uses-permission")}
 assert "android.permission.ACCESS_FINE_LOCATION" not in bundle_permissions,"Bundle declares unnecessary precise location"
+allowed_permissions={"android.permission."+name for name in (
+    "INTERNET","WAKE_LOCK","MODIFY_AUDIO_SETTINGS","FOREGROUND_SERVICE",
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK","READ_MEDIA_AUDIO","READ_MEDIA_VIDEO",
+    "READ_MEDIA_VISUAL_USER_SELECTED","ACCESS_COARSE_LOCATION","READ_EXTERNAL_STORAGE","ACCESS_NETWORK_STATE")}
+allowed_permissions.add("com.mawja.player.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+assert not bundle_permissions-allowed_permissions,"Unexpected production permissions: "+str(bundle_permissions-allowed_permissions)
 assert "android.permission.ACCESS_COARSE_LOCATION" in apk_permissions and "android.permission.ACCESS_COARSE_LOCATION" in bundle_permissions,"Approximate location permission missing"
 application=manifest.find("application")
 assert application is not None and application.get(android+"debuggable","false")=="false","Bundle is debuggable"
+assert application.get(android+"allowBackup")=="false","Production backup must remain disabled"
+assert application.get(android+"usesCleartextTraffic")=="false","Broad cleartext traffic enabled"
+public_components={"com.mawja.player.MainActivity","com.mawja.player.playback.PlaybackService","androidx.media3.session.MediaButtonReceiver"}
+protected_components={"androidx.profileinstaller.ProfileInstallReceiver":"android.permission.DUMP","androidx.media3.session.BluetoothValidationActivity":"android.permission.BLUETOOTH_PRIVILEGED"}
+for node in application:
+    if node.tag not in {"activity","activity-alias","service","receiver","provider"} or node.get(android+"exported")!="true": continue
+    name=node.get(android+"name","")
+    if name.startswith("."): name="com.mawja.player"+name
+    assert name in public_components or (name in protected_components and node.get(android+"permission")==protected_components[name]),"Unexpected exported component: "+name
 # This is the phone/Android Auto bundle. Automotive OS requires its own manifest.
 assert "android.hardware.type.automotive" not in badging,"Phone APK declares Automotive OS hardware"
 assert not any(node.get(android+"name")=="android.hardware.type.automotive" for node in manifest.findall("uses-feature")),"Phone bundle declares Automotive OS hardware, even when required=false"
