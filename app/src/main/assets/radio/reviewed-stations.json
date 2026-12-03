@@ -789,10 +789,10 @@
       "news",
       "tv_audio"
     ],
-    "streamUrl": "https://live-news.asharq.com/asharq_audio_1.m3u8",
+    "streamUrl": "https://live-news-v2.asharq.com/asharq_stereo.m3u8",
     "homepage": "https://asharq.com/",
     "sourcePage": "https://now.asharq.com/live/",
-    "checkedAt": "2026-11-26",
+    "checkedAt": "2026-12-03",
     "aliases": [
       "Asharq News TV"
     ],

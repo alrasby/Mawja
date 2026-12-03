@@ -9,7 +9,7 @@ def playing():
     s=adb('shell','dumpsys','media_session')
     return package in s and re.search(r'state=(?:PLAYING\(3\)|3\b)',s)
 def snapshot(name):
-    for suffix,args in [('memory',('dumpsys','meminfo',package)),('cpu',('dumpsys','cpuinfo')),('battery',('dumpsys','batterystats',package)),('network',('dumpsys','netstats','detail'))]:
+    for suffix,args in [('memory',('dumpsys','meminfo',package)),('cpu',('dumpsys','cpuinfo')),('battery',('dumpsys','batterystats',package)),('network',('dumpsys','netstats','detail')),('wifi',('dumpsys','wifi')),('power',('dumpsys','power'))]:
         (root/f'{name}-{suffix}.txt').write_text(adb('shell',*args))
 def ui():
     adb('shell','uiautomator','dump','/sdcard/audit-ui.xml')

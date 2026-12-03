@@ -151,7 +151,7 @@ class PlaybackService : MediaLibraryService() {
                 true,
             )
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(if (saver) C.WAKE_MODE_NONE else C.WAKE_MODE_NETWORK)
+            .setWakeMode(if (saver) C.WAKE_MODE_NONE else C.WAKE_MODE_LOCAL)
             .build()
 
         player.addListener(object : Player.Listener {
@@ -163,6 +163,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                applyWakeMode(player, preferences.batterySaver.value)
                 if (item?.mediaId != retriedYoutubeId) retriedYoutubeId = null
             }
 
@@ -186,7 +187,7 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
         autoScope.launch(Dispatchers.Main.immediate) {
             preferences.batterySaver.collect { enabled ->
-                player.setWakeMode(if (enabled) C.WAKE_MODE_NONE else C.WAKE_MODE_NETWORK)
+                applyWakeMode(player, enabled)
             }
         }
         effectScope.launch {
@@ -198,6 +199,17 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
         }
+    }
+
+    private fun applyWakeMode(player: ExoPlayer, batterySaver: Boolean) {
+        val uri = player.currentMediaItem?.localConfiguration?.uri
+            ?: player.currentMediaItem?.requestMetadata?.mediaUri
+        val local = uri?.scheme in setOf("content", "file")
+        player.setWakeMode(when {
+            batterySaver -> C.WAKE_MODE_NONE
+            local || uri == null -> C.WAKE_MODE_LOCAL
+            else -> C.WAKE_MODE_NETWORK
+        })
     }
 
     private fun installEqualizer(audioSessionId: Int) {

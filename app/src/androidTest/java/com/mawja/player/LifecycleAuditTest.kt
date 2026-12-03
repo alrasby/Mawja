@@ -30,6 +30,10 @@ class LifecycleAuditTest {
         while (references.any { it.get() != null } && android.os.SystemClock.elapsedRealtime() < deadline) {
             System.gc(); System.runFinalization(); Thread.sleep(200)
         }
-        assertTrue("Destroyed MainActivity retained after GC", references.all { it.get() == null })
+        val retained = references.mapIndexedNotNull { index, ref -> if (ref.get() != null) index else null }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        java.io.File(context.filesDir, "lifecycle-retained.txt").writeText("retained=$retained / ${references.size}")
+        if (retained.isNotEmpty()) android.os.Debug.dumpHprofData(java.io.File(context.filesDir, "lifecycle.hprof").absolutePath)
+        assertTrue("Destroyed MainActivity retained after GC: $retained", retained.isEmpty())
     }
 }
