@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -266,19 +267,23 @@ fun NowPlayingScreen(onClose: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
             if (track.isVideo && renderPlayer != null) {
-                Box(
-                    Modifier.fillMaxWidth(0.92f).heightIn(max = 400.dp)
-                        .aspectRatio(videoRatio).clip(RoundedCornerShape(24.dp))
-                        .background(Color.Black),
-                ) {
-                    // Only one view owns the controller's video surface at a time.
-                    if (!fullscreen) VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize())
-                    IconButton(
-                        onClick = { fullscreen = true },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
-                            .background(Color.Black.copy(alpha = 0.6f), CircleShape),
-                    ) {
-                        Icon(Icons.Rounded.Fullscreen, stringResource(R.string.video_fullscreen), tint = Color.White)
+                BoxWithConstraints(Modifier.fillMaxWidth(0.92f)) {
+                    val cap = minOf(400.dp,
+                        (LocalConfiguration.current.screenHeightDp.dp * 0.55f).coerceAtLeast(96.dp))
+                    val previewHeight = (maxWidth / videoRatio).coerceIn(96.dp, cap)
+                    // Set a real bounded height instead of conflicting fixed-width /
+                    // aspect-ratio constraints, which overflowed after rotation.
+                    Box(Modifier.fillMaxWidth().height(previewHeight)
+                        .clip(RoundedCornerShape(24.dp)).background(Color.Black)) {
+                        // Only one view owns the controller's video surface at a time.
+                        if (!fullscreen) VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize())
+                        IconButton(
+                            onClick = { fullscreen = true },
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                                .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                        ) {
+                            Icon(Icons.Rounded.Fullscreen, stringResource(R.string.video_fullscreen), tint = Color.White)
+                        }
                     }
                 }
             } else {

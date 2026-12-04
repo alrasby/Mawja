@@ -94,7 +94,11 @@ def assert_video_image(name):
     assert saturated>500, f'{name}: no decoded color bars visible ({saturated} pixels)'
     return saturated
 results=[]
+original_confirmation=adb('shell','settings','get','secure','immersive_mode_confirmations').decode().strip()
 try:
+    # Same setup used by Android CTS; keep one-time system education separate
+    # from app controls/rotation checks, and restore it after this test.
+    adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed')
     adb('shell','settings','put','system','accelerometer_rotation','0')
     adb('shell','settings','put','system','user_rotation','0')
     adb('shell','pm','grant',package,'android.permission.READ_MEDIA_VIDEO')
@@ -120,10 +124,9 @@ try:
         tap_playback('Pause');scroll_top()
         before=position(); assert before>0
         find('Full screen',tap=True)
-        # Android's first-use immersive education window temporarily covers app controls.
+        hide_native_controls()
         if any('Got it' in (n.get('text'), n.get('content-desc')) for n in nodes()):
             find('Got it',tap=True)
-        hide_native_controls()
         find('Exit full screen'); find('Zoom to fill (crops edges)')
         assert_video_image(name+'-fullscreen-fit')
         find('Zoom to fill (crops edges)',tap=True)
@@ -146,6 +149,10 @@ try:
     assert 'FATAL EXCEPTION' not in crash, crash
     (out/'result.json').write_text(json.dumps(results,indent=2)+'\n')
 finally:
+    if original_confirmation in ('null',''):
+        adb('shell','settings','delete','secure','immersive_mode_confirmations')
+    else:
+        adb('shell','settings','put','secure','immersive_mode_confirmations',original_confirmation)
     adb('shell','settings','put','system','user_rotation','0')
     adb('shell','settings','put','system','accelerometer_rotation','1')
     (out/'logcat.txt').write_bytes(adb('logcat','-d'))
