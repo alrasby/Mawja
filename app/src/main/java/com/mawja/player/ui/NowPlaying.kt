@@ -453,6 +453,9 @@ private fun VideoPlayerSurface(
         factory = { context ->
             PlayerView(context).apply {
                 useController = false
+                // Android 14+ SurfaceView synchronization inside Compose AndroidView.
+                // No XML shared-element transitions are used by this screen.
+                setEnableComposeSurfaceSyncWorkaround(true)
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
