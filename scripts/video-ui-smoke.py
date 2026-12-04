@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Public-UI test of actual video playback, surface transfer, zoom and rotation."""
-import json, pathlib, re, subprocess, sys, time, xml.etree.ElementTree as ET
+import json, pathlib, re, shutil, subprocess, sys, time, xml.etree.ElementTree as ET
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'runtime-report') / 'video'
 out.mkdir(parents=True, exist_ok=True)
 package = 'com.mawja.player'
@@ -32,7 +32,7 @@ try:
     adb('shell','pm','grant',package,'android.permission.READ_MEDIA_VIDEO')
     for name, size in [('portrait','180x320'),('landscape','320x180')]:
         filename='MawjaVideo_'+name+'.mp4'; local=out/filename
-        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i',f'testsrc2=size={size}:rate=15','-t','120','-c:v','libx264','-preset','ultrafast','-crf','35','-pix_fmt','yuv420p',str(local)],check=True,timeout=40)
+        shutil.copyfile(pathlib.Path(__file__).parent/'testdata'/(name+'.mp4'), local)
         adb('push',str(local),'/sdcard/Movies/'+filename)
         adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Movies/'+filename)
         uri=None
