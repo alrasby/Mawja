@@ -1,10 +1,12 @@
-# In progress — offline transcription in the player, 2026-12-04
+# Offline transcription development verification — 2026-12-04
 
-The local development checkout adds an opt-in transcript panel for seekable local media and HTTPS podcast episodes. Whisper Base Q5_1 runs on the device in bounded mono PCM chunks. The first explicit request downloads and SHA-256-verifies the approximately 60 MB model. Podcast audio is fetched from its publisher into a temporary cache. The transcript lives while the panel is open. Arabic and English search results seek only within the currently selected track. The native engine targets arm64-v8a and x86_64.
+The development branch adds an opt-in transcript panel for seekable local media and HTTPS podcast episodes. Whisper Base Q5_1 runs on the device in bounded mono PCM chunks. The first explicit request downloads and SHA-256-verifies the approximately 60 MB model. Podcast audio is fetched from its publisher into a temporary cache. The transcript lives while the panel is open. Arabic and English search results seek only within the currently selected track. The native engine targets arm64-v8a and x86_64.
 
 Local Android SDK build passed `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` with 43 unit tests, plus 19 release-guard tests and six media-session tests. Debug APK signature and 16 KiB alignment checks passed. Host JNI smoke checks exercised English synthetic AAC (after PCM decoding) and Arabic FLEURS speech, including timestamped search. The development APK does not contain the model. GitHub Actions now has a `verify` mode for emulator tests without a release build.
 
-Android runtime verification is in progress on a software-accelerated API 35 emulator. A physical phone, Omani speech quality, battery and thermal measurements, and Play-signed release acceptance remain open.
+GitHub Actions [run 47343299779](https://github.com/alrasby/mawja/actions/runs/47343299779) passed its build and API 35 KVM runtime jobs for `3f8a912c2f5283eecef869bf1821738b6a4c7240`. The new instrumentation decoded a synthetic AAC file, searched the timed transcript, sought to the result through PlayerManager, and rejected a seek for another track. Existing video UI and five runtime regression tests also passed. The local software emulator restarted its system service during APK installation, so emulator acceptance comes from GitHub Actions. [Debug APK](https://github.com/alrasby/mawja/actions/runs/47343299779/artifacts/15844943103) and [runtime evidence](https://github.com/alrasby/mawja/actions/runs/47343299779/artifacts/15847407074) are available.
+
+Physical-phone performance, Omani speech quality, battery and thermal measurements, and the Play-signed release gates remain open.
 
 # Project state — video build 60, 2026-12-04
 
