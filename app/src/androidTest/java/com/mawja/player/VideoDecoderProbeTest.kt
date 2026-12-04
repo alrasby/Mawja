@@ -3,6 +3,7 @@ package com.mawja.player
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import com.mawja.player.playback.MawjaRenderersFactory
 import androidx.media3.common.Player
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -27,7 +28,7 @@ class VideoDecoderProbeTest {
         val video = File(context.cacheDir, "native-video-probe.mp4")
         instrumentation.context.assets.open("portrait.mp4").use { input -> video.outputStream().use { input.copyTo(it) } }
         val report = File(context.filesDir, "video-decoder-probe.txt").apply { writeText("") }
-        for (phase in listOf("default", "software", "default-late", "software-late", "controller")) {
+        for (phase in listOf("default", "software", "default-late", "software-late", "compatible-late", "controller")) {
             val software = phase.startsWith("software")
             val lateAttach = phase.endsWith("-late") || phase == "controller"
             val holder = AtomicReference<Player>()
@@ -37,7 +38,7 @@ class VideoDecoderProbeTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 try {
                     scenario.onActivity { activity ->
-                        val renderers = DefaultRenderersFactory(activity)
+                        val renderers = if (phase == "compatible-late") MawjaRenderersFactory(activity) else DefaultRenderersFactory(activity)
                         if (software) renderers.setMediaCodecSelector(MediaCodecSelector { mime, secure, tunneling ->
                             MediaCodecUtil.getDecoderInfos(mime, secure, tunneling).filter { it.softwareOnly }
                         })
@@ -78,9 +79,9 @@ class VideoDecoderProbeTest {
                         val player = holder.get()
                         report.appendText("$phase colored=$colored state=${player.playbackState} playing=${player.isPlaying} size=${player.videoSize} rendered=${(player as? ExoPlayer)?.videoDecoderCounters?.renderedOutputBufferCount} firstFrames=${firstFrames.get()} shutter=${viewHolder.get().findViewById<android.view.View>(androidx.media3.ui.R.id.exo_shutter).visibility} surfaceCommand=${player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)} videoSelected=${player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)} error=${player.playerError}\n")
                     }
-                    // Late attachment must render too; otherwise the runner cannot
-                    // validate opening video after playback starts from the mini player.
-                    assertTrue("Native $phase probe has no video: ${report.readText()}", colored > 500)
+                    // Retain the unmodified Android 15 failure as baseline evidence.
+                    // The production compatibility path and session MUST render pixels.
+                    if (phase !in listOf("default-late", "software-late") || android.os.Build.VERSION.SDK_INT != 35) assertTrue("Native $phase probe has no video: ${report.readText()}", colored > 500)
                 } finally {
                     scenario.onActivity {
                         viewHolder.get()?.player = null

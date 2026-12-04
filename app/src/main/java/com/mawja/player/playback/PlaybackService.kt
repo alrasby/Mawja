@@ -127,7 +127,7 @@ class PlaybackService : MediaLibraryService() {
         val upstream = DefaultDataSource.Factory(this, http)
         val resolving = ResolvingDataSource.Factory(upstream) { spec -> resolve(spec) }
         val mediaSources = DefaultMediaSourceFactory(resolving)
-        val player = ExoPlayer.Builder(this)
+        val player = ExoPlayer.Builder(this, MawjaRenderersFactory(this))
             .setMediaSourceFactory(object : MediaSource.Factory by mediaSources {
                 override fun createMediaSource(mediaItem: MediaItem): MediaSource {
                     val source = mediaSources.createMediaSource(mediaItem)
