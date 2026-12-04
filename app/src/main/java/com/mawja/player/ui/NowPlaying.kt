@@ -193,7 +193,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val player = container.player
     val context = LocalContext.current
     val state by player.state.collectAsStateWithLifecycle()
-    val renderPlayer = container.videoOutputPlayer.collectAsStateWithLifecycle().value
+    val renderPlayer = player.controllerState.collectAsStateWithLifecycle().value
     val favorites by container.library.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
@@ -451,10 +451,9 @@ private fun VideoPlayerSurface(
     AndroidView(
         modifier = modifier.background(Color.Black),
         factory = { context ->
-            // Composited output supports the animated, rounded Compose viewport.
-            (android.view.LayoutInflater.from(context)
-                .inflate(R.layout.video_surface, null, false) as PlayerView).apply {
+            PlayerView(context).apply {
                 useController = false
+                setEnableComposeSurfaceSyncWorkaround(true)
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)

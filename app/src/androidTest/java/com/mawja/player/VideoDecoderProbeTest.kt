@@ -27,7 +27,7 @@ class VideoDecoderProbeTest {
         val video = File(context.cacheDir, "native-video-probe.mp4")
         instrumentation.context.assets.open("portrait.mp4").use { input -> video.outputStream().use { input.copyTo(it) } }
         val report = File(context.filesDir, "video-decoder-probe.txt").apply { writeText("") }
-        for (phase in listOf("default", "software", "default-late", "software-late", "controller", "service-direct", "service-late")) {
+        for (phase in listOf("default", "software", "default-late", "software-late", "controller")) {
             val software = phase.startsWith("software")
             val lateAttach = phase.endsWith("-late") || phase == "controller"
             val holder = AtomicReference<Player>()
@@ -43,8 +43,6 @@ class VideoDecoderProbeTest {
                         })
                         val player: Player = if (phase == "controller") {
                             requireNotNull((context.applicationContext as MawjaApp).container.player.controllerState.value)
-                        } else if (phase.startsWith("service-")) {
-                            requireNotNull((context.applicationContext as MawjaApp).container.videoOutputPlayer.value)
                         } else ExoPlayer.Builder(activity, renderers).build()
                         holder.set(player)
                         val listener = object : Player.Listener {
@@ -80,9 +78,9 @@ class VideoDecoderProbeTest {
                         val player = holder.get()
                         report.appendText("$phase colored=$colored state=${player.playbackState} playing=${player.isPlaying} size=${player.videoSize} rendered=${(player as? ExoPlayer)?.videoDecoderCounters?.renderedOutputBufferCount} firstFrames=${firstFrames.get()} shutter=${viewHolder.get().findViewById<android.view.View>(androidx.media3.ui.R.id.exo_shutter).visibility} surfaceCommand=${player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)} videoSelected=${player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)} error=${player.playerError}\n")
                     }
-                    // Require native references and the production direct service output.
-                    // Keep the controller transport comparison as diagnostic evidence.
-                    if (phase in listOf("default", "software", "service-direct")) assertTrue("Native $phase probe has no video: ${report.readText()}", colored > 500)
+                    // Late attachment must render too; otherwise the runner cannot
+                    // validate opening video after playback starts from the mini player.
+                    assertTrue("Native $phase probe has no video: ${report.readText()}", colored > 500)
                 } finally {
                     scenario.onActivity {
                         viewHolder.get()?.player = null

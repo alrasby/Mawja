@@ -1,9 +1,6 @@
 package com.mawja.player
 
 import android.app.Application
-import androidx.media3.common.Player
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
@@ -51,15 +48,6 @@ class MawjaApp : Application(), ImageLoaderFactory {
 class AppContainer(app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    // Same in-process player owned by PlaybackService, for video output only.
-    // Commands/state elsewhere continue through MediaController/MediaSession.
-    private val _videoOutputPlayer = MutableStateFlow<Player?>(null)
-    internal val videoOutputPlayer: StateFlow<Player?> = _videoOutputPlayer
-    internal fun attachVideoOutput(player: Player) { _videoOutputPlayer.value = player }
-    internal fun detachVideoOutput(player: Player) {
-        if (_videoOutputPlayer.value === player) _videoOutputPlayer.value = null
-    }
-
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -92,7 +80,6 @@ class AppContainer(app: Application) {
     }
 
     fun close() {
-        _videoOutputPlayer.value = null
         player.close()
         appScope.cancel()
     }
