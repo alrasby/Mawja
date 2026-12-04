@@ -494,7 +494,7 @@ private fun FullscreenVideo(
                     .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onToggleZoom) {
+                TextButton(onClick = onToggleZoom, modifier = Modifier.weight(1f, fill = false)) {
                     Icon(Icons.Rounded.AspectRatio, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(if (zoom) R.string.video_fit else R.string.video_zoom), color = Color.White)

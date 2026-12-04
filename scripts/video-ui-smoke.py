@@ -46,7 +46,7 @@ try:
         adb('shell','am','force-stop',package)
         adb('shell','am','start','-W','-n',package+'/.MainActivity','-a','android.intent.action.VIEW','-d',uri,'-t','video/mp4','--grant-read-uri-permission')
         time.sleep(4)
-        find(filename,tap=True)
+        find(filename.removesuffix('.mp4'),tap=True)
         find('Full screen'); screenshot(name+'-preview')
         # Paused position must survive every surface/layout transition exactly.
         adb('shell','input','keyevent','127');time.sleep(1)
