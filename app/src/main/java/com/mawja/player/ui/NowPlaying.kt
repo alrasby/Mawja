@@ -193,7 +193,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val player = container.player
     val context = LocalContext.current
     val state by player.state.collectAsStateWithLifecycle()
-    val mediaController by player.controllerState.collectAsStateWithLifecycle()
+    val mediaController = player.controllerState.collectAsStateWithLifecycle().value
     val favorites by container.library.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
