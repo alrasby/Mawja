@@ -26,3 +26,6 @@
 -keep class com.mawja.player.playback.PlaybackService { *; }
 
 -keepattributes RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,RuntimeVisibleParameterAnnotations,RuntimeInvisibleParameterAnnotations,AnnotationDefault,Signature,InnerClasses,EnclosingMethod
+
+# The offline transcription engine exposes JNI entry points.
+-keep class com.mawja.player.transcript.WhisperNative { native <methods>; }

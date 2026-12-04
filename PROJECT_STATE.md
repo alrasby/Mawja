@@ -1,6 +1,37 @@
-# In progress — video build60, 2026-12-04
+# In progress — offline transcription in the player, 2026-12-04
 
-Owner approved fullscreen/fit/zoom video work and discussing optional AI. Root cause: NowPlaying forced all video into16:9 with PlayerView controls disabled and no fullscreen action. Native preview now observes VideoSize, fullscreen uses the same controller in one attached surface, optional zoom crops without stretching, localized AR/EN controls and dialog-scoped immersive/Back behavior. No permissions/dependencies/data/key change. AI local/cloud/defer question pending; no model or cloud uploads implemented. Added generated portrait/landscape video public-UI checks to debug runtime and exact signed APK smoke. Changes not yet built or runtime verified. Next: focused guards, CI build/runtime/sign/update/video gates; inspect captured video images and deliver only if passed. Previous59 audit limitations below remain applicable.
+The local development checkout adds an opt-in transcript panel for seekable local media and HTTPS podcast episodes. Whisper Base Q5_1 runs on the device in bounded mono PCM chunks. The first explicit request downloads and SHA-256-verifies the approximately 60 MB model. Podcast audio is fetched from its publisher into a temporary cache. The transcript lives while the panel is open. Arabic and English search results seek only within the currently selected track. The native engine targets arm64-v8a and x86_64.
+
+Local Android SDK build passed `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` with 43 unit tests, plus 19 release-guard tests and six media-session tests. Debug APK signature and 16 KiB alignment checks passed. Host JNI smoke checks exercised English synthetic AAC (after PCM decoding) and Arabic FLEURS speech, including timestamped search. The development APK does not contain the model. GitHub Actions now has a `verify` mode for emulator tests without a release build.
+
+Android runtime verification is in progress on a software-accelerated API 35 emulator. A physical phone, Omani speech quality, battery and thermal measurements, and Play-signed release acceptance remain open.
+
+# Project state — video build 60, 2026-12-04
+
+Mawja 1.0.0 (60), com.mawja.player, passed all five GitHub Actions jobs for source `dc0f9463f1784f70f8dbce44bbd093172cb6e10b` in [CI 47298325122](https://github.com/alrasby/mawja/actions/runs/47298325122). Video now has a viewport-bounded, aspect-ratio-aware preview, fullscreen, and fit/zoom with shared playback. Android 15 x86_64 emulator gates covered the native decoder probe, portrait and landscape video rendering through the debug and signed app UI, rotation, fullscreen controls, playback regression, and a signed upgrade from 58. AAB validation and upload-certificate checks passed in CI.
+
+- [Signed APK artifact](https://github.com/alrasby/mawja/actions/runs/47298325122/artifacts/15824981518) and [signed AAB artifact](https://github.com/alrasby/mawja/actions/runs/47298325122/artifacts/15823784275).
+- [Debug runtime evidence](https://github.com/alrasby/mawja/actions/runs/47298325122/artifacts/15822758352) and [signed runtime evidence](https://github.com/alrasby/mawja/actions/runs/47298325122/artifacts/15824960726).
+- Local source checks passed: 19 release-guard tests and six media-session tests. This checkpoint verified CI logs and artifact metadata. Artifact downloads returned HTTP 403, so local checks of the binaries and visual review of the screenshots are pending.
+
+Next release acceptance: review captured video screenshots and confirm behavior on physical devices, including rotation, cutouts and large text. The physical-device, real-car and Play-signed upgrade audit gaps below remain open. The CI artifacts are available through GitHub Actions subject to repository access. Play track status for 60 is unverified. System language remains an approved roadmap item. Optional transcription still awaits the owner's local/cloud/defer decision.
+
+## Optional transcription feasibility — 2026-12-04
+
+Ran Whisper tiny through pywhispercpp 1.5.1 on the workspace CPU using a 9.44-second synthetic English WAV. The engine returned two timestamped segments. Case-insensitive search for “Weather” returned the second segment at 6.00 s; an unrelated term and a blank query returned no results. The engine reported an end timestamp past the file length, so the prototype bounds it to the decoded duration. This was a workspace-only experiment with no media upload, Android integration, or Arabic, podcast, or phone performance data. The next validation is Arabic and English speech on representative Android devices before deciding on app integration and the processing engine.
+
+### Arabic and English speech benchmark
+
+Compared Whisper Tiny (F16, 74.1 MiB) with Whisper Base (Q5_1, 56.9 MiB) through pywhispercpp 1.5.1 on the same x86_64 workspace CPU with two threads. Used the first five test archive clips per language from [Google FLEURS](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd), Arabic Egypt and English US, resampled to mono 16 kHz PCM. The language was specified for each run. WER is the sum of word edits divided by the total reference words after case, punctuation and Arabic diacritic and letter normalization. Search hits count clips where the longest normalized reference word appeared in a timestamped segment.
+
+| Language | Audio | Model | WER | Search hits | Transcription time | Peak process RSS |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Arabic | 57.38 s | Tiny | 54/99 (54.5%) | 2/5 | 6.62 s | 186 MiB |
+| Arabic | 57.38 s | Base Q5_1 | 33/99 (33.3%) | 3/5 | 16.53 s | 190 MiB |
+| English | 40.86 s | Tiny | 14/104 (13.5%) | 4/5 | 5.81 s | 186 MiB |
+| English | 40.86 s | Base Q5_1 | 8/104 (7.7%) | 5/5 | 13.09 s | 190 MiB |
+
+Base Q5_1 is a candidate for further evaluation. The sample is small and contains read speech. Arabic search still missed two clips. The next comparison needs representative Arabic speech, including Omani speech, and longer authorized podcast excerpts. Android performance, battery, thermal behavior and in-app seek still require a physical device. This environment has no connected Android handset. No app integration or model selection for release has been made.
 
 # Project state — 2026-12-03
 

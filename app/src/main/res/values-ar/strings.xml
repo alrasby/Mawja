@@ -157,4 +157,18 @@
     <string name="video_exit_fullscreen">الخروج من ملء الشاشة</string>
     <string name="video_fit">احتواء الفيديو</string>
     <string name="video_zoom">تكبير لملء الشاشة (قص الأطراف)</string>
+    <string name="transcript_title">تفريغ المقطع</string>
+    <string name="transcript_privacy">تتم معالجة الكلام على هذا الجهاز. يبقى النص متاحًا ما دامت هذه النافذة مفتوحة.</string>
+    <string name="transcript_episode_download">ينزّل موجّه هذه الحلقة من ناشرها للمعالجة ويحذف النسخة المؤقتة عند الانتهاء.</string>
+    <string name="transcript_model_download">يتطلب الاستخدام الأول تنزيل نموذج بحجم نحو ٦٠ ميغابايت لمرة واحدة.</string>
+    <string name="transcript_arabic">العربية</string>
+    <string name="transcript_english">الإنجليزية</string>
+    <string name="transcript_search">ابحث في النص</string>
+    <string name="transcript_no_speech">لم يُتعرّف على كلام في المقطع.</string>
+    <string name="transcript_no_matches">لا توجد مقاطع مطابقة.</string>
+    <string name="transcript_processing">جارٍ تجهيز الصوت وتفريغه…</string>
+    <string name="transcript_downloading">جارٍ تنزيل نموذج التفريغ…</string>
+    <string name="transcript_error">تعذّر تفريغ هذا المقطع. تحقق من الاتصال للتنزيل وجرّب ملفًا مدعومًا لا تتجاوز مدته ساعتين. الحد الأقصى لتنزيل الحلقة ٢٥٦ ميغابايت.</string>
+    <string name="transcript_start">فرّغ على هذا الجهاز</string>
+    <string name="transcript_download_start">نزّل النموذج وابدأ التفريغ</string>
 </resources>

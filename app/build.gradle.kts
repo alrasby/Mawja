@@ -31,11 +31,24 @@ val releaseSigningReady = File(releaseKeystorePath).isFile && releaseKeystorePas
 android {
     namespace = "com.mawja.player"
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("scripts/testdata"))
 
     defaultConfig {
         applicationId = "com.mawja.player"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        externalNativeBuild {
+            cmake {
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
+        }
         minSdk = 26
         targetSdk = 37
         versionCode = 60

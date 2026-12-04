@@ -201,6 +201,12 @@ class PlayerManager(
     fun next() = withController { it.seekToNext() }
     fun previous() = withController { it.seekToPrevious() }
     fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
+
+    fun seekInTrack(trackId: String, positionMs: Long) = withController { controller ->
+        if (controller.currentMediaItem?.mediaId == trackId && controller.isCurrentMediaItemSeekable) {
+            controller.seekTo(positionMs.coerceIn(0, controller.duration.coerceAtLeast(0)))
+        }
+    }
     fun setVolume(value: Float) = withController { it.volume = value.coerceIn(0f, 1f); sync() }
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
 

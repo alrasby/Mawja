@@ -157,4 +157,18 @@
     <string name="video_exit_fullscreen">Exit full screen</string>
     <string name="video_fit">Fit video</string>
     <string name="video_zoom">Zoom to fill (crops edges)</string>
+    <string name="transcript_title">Transcript</string>
+    <string name="transcript_privacy">Speech is processed on this device. The transcript is kept while this window is open.</string>
+    <string name="transcript_episode_download">Mawja downloads this episode from its publisher for processing and removes the temporary copy when finished.</string>
+    <string name="transcript_model_download">First use requires a one-time model download of about 60 MB.</string>
+    <string name="transcript_arabic">Arabic</string>
+    <string name="transcript_english">English</string>
+    <string name="transcript_search">Search transcript</string>
+    <string name="transcript_no_speech">No speech was recognized.</string>
+    <string name="transcript_no_matches">No matching passages.</string>
+    <string name="transcript_processing">Preparing and transcribing audio…</string>
+    <string name="transcript_downloading">Downloading the speech model…</string>
+    <string name="transcript_error">Couldn’t transcribe this item. Check your connection for downloads and try a supported file up to two hours long. Podcast downloads are limited to 256 MB.</string>
+    <string name="transcript_start">Transcribe on device</string>
+    <string name="transcript_download_start">Download model and transcribe</string>
 </resources>

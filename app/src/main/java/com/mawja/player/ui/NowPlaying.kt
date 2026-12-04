@@ -98,13 +98,15 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.mawja.player.R
 import com.mawja.player.YouTubeFallbackActivity
+import com.mawja.player.transcript.LocalTranscription
+import com.mawja.player.transcript.WhisperNative
 import com.mawja.player.data.SourceType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private fun formatTime(ms: Long): String {
+internal fun formatTime(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)
     return String.format(Locale.getDefault(), "%d:%02d", total / 60, total % 60)
 }
@@ -211,6 +213,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val tint = rememberArtworkColor(track.artworkUrl, colors.surfaceVariant)
     val isFavorite = favorites.any { it.id == track.id }
     var showSleep by remember { mutableStateOf(false) }
+    var showTranscript by remember(track) { mutableStateOf(false) }
     var fullscreen by rememberSaveable(track.id) { mutableStateOf(false) }
     var zoom by rememberSaveable(track.id) { mutableStateOf(false) }
     var videoRatio by remember(renderPlayer, track.id) { mutableFloatStateOf(16f / 9f) }
@@ -403,6 +406,14 @@ fun NowPlayingScreen(onClose: () -> Unit) {
 
             }
 
+            if (LocalTranscription.eligible(track) && renderPlayer?.isCurrentMediaItemSeekable == true &&
+                WhisperNative.available
+            ) {
+                TextButton(onClick = { showTranscript = true }) {
+                    Text(stringResource(R.string.transcript_title))
+                }
+            }
+
             if (state.error != null) {
                 Spacer(Modifier.height(16.dp))
                 Text(
@@ -435,6 +446,14 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             zoom = zoom,
             onToggleZoom = { zoom = !zoom },
             onClose = { fullscreen = false },
+        )
+    }
+
+    if (showTranscript) {
+        TranscriptDialog(
+            track = track,
+            onSeek = { position -> player.seekInTrack(track.id, position) },
+            onClose = { showTranscript = false },
         )
     }
 
