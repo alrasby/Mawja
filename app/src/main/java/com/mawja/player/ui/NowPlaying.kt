@@ -451,10 +451,10 @@ private fun VideoPlayerSurface(
     AndroidView(
         modifier = modifier.background(Color.Black),
         factory = { context ->
-            PlayerView(context).apply {
+            // Composited output supports the animated, rounded Compose viewport.
+            (android.view.LayoutInflater.from(context)
+                .inflate(R.layout.video_surface, null, false) as PlayerView).apply {
                 useController = false
-                // Opt into Media3's Compose SurfaceView synchronization support.
-                setEnableComposeSurfaceSyncWorkaround(true)
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
