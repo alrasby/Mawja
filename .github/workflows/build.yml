@@ -102,6 +102,7 @@ jobs:
             adb install runtime-test-apk/*.apk
             mkdir -p runtime-report
             adb logcat -c
+            python scripts/video-ui-smoke.py runtime-report
             adb shell am instrument -w -r -e class com.mawja.player.PlaybackRegressionTest,com.mawja.player.ThemeRegressionTest,com.mawja.player.CarRadioBrowserTest,com.mawja.player.HomeHeroRegressionTest,com.mawja.player.LifecycleAuditTest com.mawja.player.test/androidx.test.runner.AndroidJUnitRunner | tee runtime-report/runtime-instrumentation.txt
             adb logcat -d > runtime-report/playback-logcat.txt
             adb exec-out run-as com.mawja.player cat files/lifecycle-retained.txt > runtime-report/lifecycle-retained.txt
@@ -115,7 +116,6 @@ jobs:
             for image in launcher-adaptive launcher-circle launcher-rounded-square launcher-square; do adb exec-out run-as com.mawja.player cat files/$image.png > runtime-report/$image.png; done
             for image in home-hero-en-light home-hero-en-dark home-hero-ar-light home-hero-ar-dark; do adb exec-out run-as com.mawja.player cat files/$image.png > runtime-report/$image.png; done
             python3 scripts/ui-refinement-smoke.py
-            python scripts/video-ui-smoke.py runtime-report
             bash scripts/profile-runtime.sh
       - uses: actions/upload-artifact@v4
         if: always()

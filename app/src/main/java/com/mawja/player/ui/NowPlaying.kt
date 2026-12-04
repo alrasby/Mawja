@@ -451,11 +451,11 @@ private fun VideoPlayerSurface(
     AndroidView(
         modifier = modifier.background(Color.Black),
         factory = { context ->
-            PlayerView(context).apply {
+            // TextureView participates in Compose clipping/transforms; SurfaceView's
+            // separate layer produced black frames in the animated rounded preview.
+            (android.view.LayoutInflater.from(context)
+                .inflate(R.layout.video_surface, null, false) as PlayerView).apply {
                 useController = false
-                // Android 14+ SurfaceView synchronization inside Compose AndroidView.
-                // No XML shared-element transitions are used by this screen.
-                setEnableComposeSurfaceSyncWorkaround(true)
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
