@@ -6,7 +6,9 @@ out.mkdir(parents=True, exist_ok=True)
 package = 'com.mawja.player'
 def adb(*args): return subprocess.check_output(['adb', *args], timeout=40)
 def nodes():
-    adb('shell', 'uiautomator', 'dump', '/sdcard/mawja-video.xml')
+    adb('shell','rm','-f','/sdcard/mawja-video.xml')
+    result=adb('shell', 'uiautomator', 'dump', '/sdcard/mawja-video.xml')
+    assert b'ERROR' not in result, 'UI hierarchy did not become idle: '+result.decode(errors='replace')
     return list(ET.fromstring(adb('exec-out', 'cat', '/sdcard/mawja-video.xml')).iter('node'))
 def find(label, tap=False):
     for _ in range(5):
@@ -45,6 +47,13 @@ def tap_playback(label):
             adb('shell','input','tap',str((a+c)//2),str((b+d)//2));time.sleep(.7);return
         adb('shell','input','swipe',str(width//2),str(height*4//5),str(width//2),str(height//3),'300');time.sleep(.3)
     raise AssertionError('Missing playback control: '+label)
+def hide_native_controls():
+    # PlayerControlView refreshes accessibility text every second even while
+    # paused. A blank-area tap hides it, making a fresh UIAutomator dump possible.
+    # Use current screenshot dimensions because wm size stays unrotated.
+    data=adb('exec-out','screencap','-p')
+    width,height=struct.unpack('>II',data[16:24])
+    adb('shell','input','tap',str(width*19//20),str(height*2//5));time.sleep(.5)
 def scroll_top():
     width,height=screen_size()
     for _ in range(3):
@@ -114,6 +123,7 @@ try:
         # Android's first-use immersive education window temporarily covers app controls.
         if any('Got it' in (n.get('text'), n.get('content-desc')) for n in nodes()):
             find('Got it',tap=True)
+        hide_native_controls()
         find('Exit full screen'); find('Zoom to fill (crops edges)')
         assert_video_image(name+'-fullscreen-fit')
         find('Zoom to fill (crops edges)',tap=True)
@@ -121,13 +131,14 @@ try:
         assert abs(position()-before)<1000, 'Zoom reset playback'
         find('Fit video',tap=True)
         adb('shell','settings','put','system','user_rotation','1');time.sleep(3)
+        hide_native_controls()
         find('Exit full screen'); assert_video_image(name+'-rotated')
         assert abs(position()-before)<1000, 'Rotation reset playback'
         adb('shell','input','keyevent','4');time.sleep(1)
         find('Full screen') # Back exits fullscreen first, leaving Now Playing open.
         assert abs(position()-before)<1000, 'Fullscreen exit reset playback'
         adb('shell','settings','put','system','user_rotation','0');time.sleep(3)
-        find('Full screen',tap=True);find('Exit full screen',tap=True);find('Full screen')
+        find('Full screen',tap=True);hide_native_controls();find('Exit full screen',tap=True);find('Full screen')
         tap_playback('Play');time.sleep(2)
         assert playback_state()[0]==3, 'Playback did not resume'
         results.append({'video':name,'dimensions':size,'pausedPositionMs':before,'fitZoomRotationBackResume':'PASS'})
@@ -138,5 +149,6 @@ finally:
     adb('shell','settings','put','system','user_rotation','0')
     adb('shell','settings','put','system','accelerometer_rotation','1')
     (out/'logcat.txt').write_bytes(adb('logcat','-d'))
-    (out/'last-ui.xml').write_bytes(adb('exec-out','cat','/sdcard/mawja-video.xml'))
+    last_ui=subprocess.run(['adb','exec-out','cat','/sdcard/mawja-video.xml'],capture_output=True,timeout=15)
+    if last_ui.returncode==0: (out/'last-ui.xml').write_bytes(last_ui.stdout)
     screenshot('final')
