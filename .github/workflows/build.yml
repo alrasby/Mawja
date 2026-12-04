@@ -115,6 +115,7 @@ jobs:
             for image in launcher-adaptive launcher-circle launcher-rounded-square launcher-square; do adb exec-out run-as com.mawja.player cat files/$image.png > runtime-report/$image.png; done
             for image in home-hero-en-light home-hero-en-dark home-hero-ar-light home-hero-ar-dark; do adb exec-out run-as com.mawja.player cat files/$image.png > runtime-report/$image.png; done
             python3 scripts/ui-refinement-smoke.py
+            python scripts/video-ui-smoke.py runtime-report
             bash scripts/profile-runtime.sh
       - uses: actions/upload-artifact@v4
         if: always()
@@ -228,6 +229,7 @@ jobs:
             python scripts/audit-runtime.py updated
             adb logcat -c
             python scripts/release-ui-smoke.py
+            python scripts/video-ui-smoke.py release-smoke
       - uses: actions/upload-artifact@v4
         if: always()
         with:

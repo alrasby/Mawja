@@ -1,3 +1,7 @@
+# In progress — video build60, 2026-12-04
+
+Owner approved fullscreen/fit/zoom video work and discussing optional AI. Root cause: NowPlaying forced all video into16:9 with PlayerView controls disabled and no fullscreen action. Native preview now observes VideoSize, fullscreen uses the same controller in one attached surface, optional zoom crops without stretching, localized AR/EN controls and dialog-scoped immersive/Back behavior. No permissions/dependencies/data/key change. AI local/cloud/defer question pending; no model or cloud uploads implemented. Added generated portrait/landscape video public-UI checks to debug runtime and exact signed APK smoke. Changes not yet built or runtime verified. Next: focused guards, CI build/runtime/sign/update/video gates; inspect captured video images and deliver only if passed. Previous59 audit limitations below remain applicable.
+
 # Project state — 2026-12-03
 
 Signed audit build59 / version1.0.0 / com.mawja.player is installable and passed available CI gates, but overall audit acceptance is INCOMPLETE under owner criterion: physical battery/thermal/long-duration, Android17 phone and car, actual Play-signed upgrade, WebView traffic/video and independent malicious-client/LMK validation remain unverified. Do not describe it as issue-free or publish to Play automatically. Owner last confirmed58 available to closed Alpha with5 opted-in testers; no change to Play tracks by this task.

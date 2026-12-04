@@ -153,4 +153,8 @@
     <string name="radio_tv_audio">صوت القنوات</string>
     <string name="radio_tv_audio_live">بث تلفزيوني صوتي</string>
     <string name="home_sources_disabled">فعّل الجهاز أو Audius أو YouTube من الأزرار بالأعلى لعرض المحتوى.</string>
+    <string name="video_fullscreen">ملء الشاشة</string>
+    <string name="video_exit_fullscreen">الخروج من ملء الشاشة</string>
+    <string name="video_fit">احتواء الفيديو</string>
+    <string name="video_zoom">تكبير لملء الشاشة (قص الأطراف)</string>
 </resources>

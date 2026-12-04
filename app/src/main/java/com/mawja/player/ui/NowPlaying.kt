@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
@@ -48,6 +52,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,6 +68,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.VideoSize
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -191,6 +205,22 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val tint = rememberArtworkColor(track.artworkUrl, colors.surfaceVariant)
     val isFavorite = favorites.any { it.id == track.id }
     var showSleep by remember { mutableStateOf(false) }
+    var fullscreen by rememberSaveable(track.id) { mutableStateOf(false) }
+    var zoom by rememberSaveable(track.id) { mutableStateOf(false) }
+    var videoRatio by remember(mediaController, track.id) { mutableFloatStateOf(16f / 9f) }
+    DisposableEffect(mediaController, track.id) {
+        fun updateSize(size: VideoSize) {
+            if (size.width > 0 && size.height > 0) {
+                videoRatio = (size.width * size.pixelWidthHeightRatio / size.height)
+                    .takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
+            }
+        }
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) = updateSize(videoSize)
+        }
+        mediaController?.let { updateSize(it.videoSize); it.addListener(listener) }
+        onDispose { mediaController?.removeListener(listener) }
+    }
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
 
@@ -231,13 +261,21 @@ fun NowPlayingScreen(onClose: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
             if (track.isVideo && mediaController != null) {
-                VideoPlayerSurface(
-                    mediaController = mediaController,
-                    modifier = Modifier
-                        .fillMaxWidth(0.92f)
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(24.dp)),
-                )
+                Box(
+                    Modifier.fillMaxWidth(0.92f).heightIn(max = 400.dp)
+                        .aspectRatio(videoRatio).clip(RoundedCornerShape(24.dp))
+                        .background(Color.Black),
+                ) {
+                    // Only one view owns the controller's video surface at a time.
+                    if (!fullscreen) VideoPlayerSurface(mediaController, Modifier.fillMaxSize())
+                    IconButton(
+                        onClick = { fullscreen = true },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                            .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                    ) {
+                        Icon(Icons.Rounded.Fullscreen, stringResource(R.string.video_fullscreen), tint = Color.White)
+                    }
+                }
             } else {
                 Artwork(
                     track.artworkUrl,
@@ -381,6 +419,15 @@ fun NowPlayingScreen(onClose: () -> Unit) {
         }
     }
 
+    if (fullscreen && track.isVideo && mediaController != null) {
+        FullscreenVideo(
+            mediaController = mediaController,
+            zoom = zoom,
+            onToggleZoom = { zoom = !zoom },
+            onClose = { fullscreen = false },
+        )
+    }
+
     if (showSleep) {
         SleepTimerDialog(
             remainingMs = state.sleepRemainingMs,
@@ -398,6 +445,8 @@ fun NowPlayingScreen(onClose: () -> Unit) {
 private fun VideoPlayerSurface(
     mediaController: androidx.media3.session.MediaController?,
     modifier: Modifier,
+    zoom: Boolean = false,
+    controls: Boolean = false,
 ) {
     AndroidView(
         modifier = modifier.background(Color.Black),
@@ -409,9 +458,53 @@ private fun VideoPlayerSurface(
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
             }
         },
-        update = { view -> view.player = mediaController },
+        update = { view ->
+            view.useController = controls
+            view.resizeMode = if (zoom) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            view.player = mediaController
+        },
         onRelease = { view -> view.player = null },
     )
+}
+
+/** A separate window keeps fullscreen insets and Back handling local to the video. */
+@Composable
+private fun FullscreenVideo(
+    mediaController: androidx.media3.session.MediaController,
+    zoom: Boolean,
+    onToggleZoom: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            val window = (view.parent as DialogWindowProvider).window
+            val insets = WindowCompat.getInsetsController(window, view)
+            insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insets.hide(WindowInsetsCompat.Type.systemBars())
+            onDispose { insets.show(WindowInsetsCompat.Type.systemBars()) }
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            VideoPlayerSurface(mediaController, Modifier.fillMaxSize(), zoom = zoom, controls = true)
+            Row(
+                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
+                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onToggleZoom) {
+                    Icon(Icons.Rounded.AspectRatio, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(if (zoom) R.string.video_fit else R.string.video_zoom), color = Color.White)
+                }
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Rounded.FullscreenExit, stringResource(R.string.video_exit_fullscreen), tint = Color.White)
+                }
+            }
+        }
+    }
 }
 
 @Composable
