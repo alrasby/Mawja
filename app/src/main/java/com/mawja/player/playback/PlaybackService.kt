@@ -185,6 +185,7 @@ class PlaybackService : MediaLibraryService() {
         })
         audioSessionIds.value = player.audioSessionId
         session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
+        appContainer.attachVideoOutput(player)
         autoScope.launch(Dispatchers.Main.immediate) {
             preferences.batterySaver.collect { enabled ->
                 applyWakeMode(player, enabled)
@@ -767,6 +768,7 @@ class PlaybackService : MediaLibraryService() {
             finally { effectScope.cancel(); effectDispatcher.close() }
         }
         session?.run {
+            appContainer.detachVideoOutput(player)
             player.release()
             release()
         }

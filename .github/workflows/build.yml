@@ -107,6 +107,7 @@ jobs:
             adb exec-out run-as com.mawja.player cat files/video-decoder-default.png > runtime-report/video-decoder-default.png
             adb exec-out run-as com.mawja.player cat files/video-decoder-software.png > runtime-report/video-decoder-software.png
             adb exec-out run-as com.mawja.player cat files/video-decoder-controller.png > runtime-report/video-decoder-controller.png
+            adb exec-out run-as com.mawja.player cat files/video-decoder-service-direct.png > runtime-report/video-decoder-service-direct.png
             grep -q 'OK (1 test)' runtime-report/video-decoder-test.txt
             python scripts/video-ui-smoke.py runtime-report
             adb shell am instrument -w -r -e class com.mawja.player.PlaybackRegressionTest,com.mawja.player.ThemeRegressionTest,com.mawja.player.CarRadioBrowserTest,com.mawja.player.HomeHeroRegressionTest,com.mawja.player.LifecycleAuditTest com.mawja.player.test/androidx.test.runner.AndroidJUnitRunner | tee runtime-report/runtime-instrumentation.txt

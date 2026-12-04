@@ -193,7 +193,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val player = container.player
     val context = LocalContext.current
     val state by player.state.collectAsStateWithLifecycle()
-    val mediaController = player.controllerState.collectAsStateWithLifecycle().value
+    val renderPlayer = container.videoOutputPlayer.collectAsStateWithLifecycle().value
     val favorites by container.library.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
@@ -207,8 +207,8 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     var showSleep by remember { mutableStateOf(false) }
     var fullscreen by rememberSaveable(track.id) { mutableStateOf(false) }
     var zoom by rememberSaveable(track.id) { mutableStateOf(false) }
-    var videoRatio by remember(mediaController, track.id) { mutableFloatStateOf(16f / 9f) }
-    DisposableEffect(mediaController, track.id) {
+    var videoRatio by remember(renderPlayer, track.id) { mutableFloatStateOf(16f / 9f) }
+    DisposableEffect(renderPlayer, track.id) {
         fun updateSize(size: VideoSize) {
             if (size.width > 0 && size.height > 0) {
                 videoRatio = (size.width * size.pixelWidthHeightRatio / size.height)
@@ -218,8 +218,8 @@ fun NowPlayingScreen(onClose: () -> Unit) {
         val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) = updateSize(videoSize)
         }
-        mediaController?.let { updateSize(it.videoSize); it.addListener(listener) }
-        onDispose { mediaController?.removeListener(listener) }
+        renderPlayer?.let { updateSize(it.videoSize); it.addListener(listener) }
+        onDispose { renderPlayer?.removeListener(listener) }
     }
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -260,14 +260,14 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             }
 
             Spacer(Modifier.height(16.dp))
-            if (track.isVideo && mediaController != null) {
+            if (track.isVideo && renderPlayer != null) {
                 Box(
                     Modifier.fillMaxWidth(0.92f).heightIn(max = 400.dp)
                         .aspectRatio(videoRatio).clip(RoundedCornerShape(24.dp))
                         .background(Color.Black),
                 ) {
                     // Only one view owns the controller's video surface at a time.
-                    if (!fullscreen) VideoPlayerSurface(mediaController, Modifier.fillMaxSize())
+                    if (!fullscreen) VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize())
                     IconButton(
                         onClick = { fullscreen = true },
                         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
@@ -419,9 +419,9 @@ fun NowPlayingScreen(onClose: () -> Unit) {
         }
     }
 
-    if (fullscreen && track.isVideo && mediaController != null) {
+    if (fullscreen && track.isVideo && renderPlayer != null) {
         FullscreenVideo(
-            mediaController = mediaController,
+            renderPlayer = renderPlayer,
             zoom = zoom,
             onToggleZoom = { zoom = !zoom },
             onClose = { fullscreen = false },
@@ -443,7 +443,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
 @Composable
 @SuppressLint("UnsafeOptInUsageError")
 private fun VideoPlayerSurface(
-    mediaController: androidx.media3.session.MediaController?,
+    renderPlayer: Player?,
     modifier: Modifier,
     zoom: Boolean = false,
     controls: Boolean = false,
@@ -463,7 +463,7 @@ private fun VideoPlayerSurface(
         update = { view ->
             view.useController = controls
             view.resizeMode = if (zoom) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
-            view.player = mediaController
+            view.player = renderPlayer
         },
         onRelease = { view -> view.player = null },
     )
@@ -472,7 +472,7 @@ private fun VideoPlayerSurface(
 /** A separate window keeps fullscreen insets and Back handling local to the video. */
 @Composable
 private fun FullscreenVideo(
-    mediaController: androidx.media3.session.MediaController,
+    renderPlayer: Player,
     zoom: Boolean,
     onToggleZoom: () -> Unit,
     onClose: () -> Unit,
@@ -490,7 +490,7 @@ private fun FullscreenVideo(
             onDispose { insets.show(WindowInsetsCompat.Type.systemBars()) }
         }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            VideoPlayerSurface(mediaController, Modifier.fillMaxSize(), zoom = zoom, controls = true)
+            VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize(), zoom = zoom, controls = true)
             Row(
                 Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
                     .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)),

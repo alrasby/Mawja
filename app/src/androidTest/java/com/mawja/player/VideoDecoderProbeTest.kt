@@ -21,17 +21,18 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Isolate emulator codec/GPU errors from Compose, MediaController and app UI. */
 class VideoDecoderProbeTest {
-    @Test fun nativePlayerHardwareAndSoftwareFrameProbe() {
+    @Test fun nativeAndSessionVideoOutputRemainRenderable() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val video = File(context.cacheDir, "native-video-probe.mp4")
         instrumentation.context.assets.open("portrait.mp4").use { input -> video.outputStream().use { input.copyTo(it) } }
         val report = File(context.filesDir, "video-decoder-probe.txt").apply { writeText("") }
-        for (phase in listOf("default", "software", "controller")) {
+        for (phase in listOf("default", "software", "controller", "service-direct")) {
             val software = phase == "software"
             val holder = AtomicReference<Player>()
             val viewHolder = AtomicReference<PlayerView>()
             val firstFrames = java.util.concurrent.atomic.AtomicInteger()
+            val listenerHolder = AtomicReference<Player.Listener>()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 try {
                     scenario.onActivity { activity ->
@@ -41,11 +42,15 @@ class VideoDecoderProbeTest {
                         })
                         val player: Player = if (phase == "controller") {
                             requireNotNull((context.applicationContext as MawjaApp).container.player.controllerState.value)
+                        } else if (phase == "service-direct") {
+                            requireNotNull((context.applicationContext as MawjaApp).container.videoOutputPlayer.value)
                         } else ExoPlayer.Builder(activity, renderers).build()
                         holder.set(player)
-                        player.addListener(object : Player.Listener {
+                        val listener = object : Player.Listener {
                             override fun onRenderedFirstFrame() { firstFrames.incrementAndGet() }
-                        })
+                        }
+                        listenerHolder.set(listener)
+                        player.addListener(listener)
                         val view = PlayerView(activity).apply {
                             useController = false
                             setShutterBackgroundColor(Color.BLACK)
@@ -74,14 +79,15 @@ class VideoDecoderProbeTest {
                         val player = holder.get()
                         report.appendText("$phase colored=$colored state=${player.playbackState} playing=${player.isPlaying} size=${player.videoSize} rendered=${(player as? ExoPlayer)?.videoDecoderCounters?.renderedOutputBufferCount} firstFrames=${firstFrames.get()} shutter=${viewHolder.get().findViewById<android.view.View>(androidx.media3.ui.R.id.exo_shutter).visibility} surfaceCommand=${player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)} videoSelected=${player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)} error=${player.playerError}\n")
                     }
-                    // Default may expose the runner's emulated hardware decoder bug;
-                    // software reference must work or this environment cannot validate video.
-                    if (software) assertTrue("Native software probe has no video: ${report.readText()}", colored > 500)
+                    // Require native references and the production direct service output.
+                    // Keep the controller transport comparison as diagnostic evidence.
+                    if (phase != "controller") assertTrue("Native $phase probe has no video: ${report.readText()}", colored > 500)
                 } finally {
                     scenario.onActivity {
                         viewHolder.get()?.player = null
                         val player = holder.get()
-                        if (player is ExoPlayer) player.release() else player?.stop()
+                        listenerHolder.get()?.let { player?.removeListener(it) }
+                        if (phase == "default" || phase == "software") (player as? ExoPlayer)?.release() else player?.stop()
                     }
                 }
             }
