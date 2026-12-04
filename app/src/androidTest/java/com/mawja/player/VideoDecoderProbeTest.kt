@@ -3,6 +3,8 @@ package com.mawja.player
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.media3.common.Player
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -25,9 +27,11 @@ class VideoDecoderProbeTest {
         val video = File(context.cacheDir, "native-video-probe.mp4")
         instrumentation.context.assets.open("portrait.mp4").use { input -> video.outputStream().use { input.copyTo(it) } }
         val report = File(context.filesDir, "video-decoder-probe.txt").apply { writeText("") }
-        for (software in listOf(false, true)) {
-            val phase = if (software) "software" else "default"
-            val holder = AtomicReference<ExoPlayer>()
+        for (phase in listOf("default", "software", "controller")) {
+            val software = phase == "software"
+            val holder = AtomicReference<Player>()
+            val viewHolder = AtomicReference<PlayerView>()
+            val firstFrames = java.util.concurrent.atomic.AtomicInteger()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 try {
                     scenario.onActivity { activity ->
@@ -35,14 +39,29 @@ class VideoDecoderProbeTest {
                         if (software) renderers.setMediaCodecSelector(MediaCodecSelector { mime, secure, tunneling ->
                             MediaCodecUtil.getDecoderInfos(mime, secure, tunneling).filter { it.softwareOnly }
                         })
-                        val player = ExoPlayer.Builder(activity, renderers).build()
+                        val player: Player = if (phase == "controller") {
+                            requireNotNull((context.applicationContext as MawjaApp).container.player.controllerState.value)
+                        } else ExoPlayer.Builder(activity, renderers).build()
                         holder.set(player)
-                        activity.setContentView(PlayerView(activity).apply { useController = false; this.player = player })
+                        player.addListener(object : Player.Listener {
+                            override fun onRenderedFirstFrame() { firstFrames.incrementAndGet() }
+                        })
+                        val view = PlayerView(activity).apply {
+                            useController = false
+                            setShutterBackgroundColor(Color.BLACK)
+                            if (phase != "controller") this.player = player
+                        }
+                        viewHolder.set(view)
+                        activity.setContentView(view)
                         player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(video)))
                         player.prepare(); player.play()
                     }
+                    if (phase == "controller") {
+                        Thread.sleep(2500)
+                        scenario.onActivity { viewHolder.get().player = holder.get() }
+                    }
                     Thread.sleep(5000)
-                    val image = instrumentation.uiAutomation.takeScreenshot()
+                    val image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
                     var colored = 0
                     for (y in image.height / 5 until image.height / 2) for (x in image.width * 3 / 10 until image.width * 7 / 10) {
                         val pixel = image.getPixel(x, y)
@@ -53,13 +72,17 @@ class VideoDecoderProbeTest {
                     image.recycle()
                     scenario.onActivity {
                         val player = holder.get()
-                        report.appendText("$phase colored=$colored state=${player.playbackState} playing=${player.isPlaying} size=${player.videoSize} rendered=${player.videoDecoderCounters?.renderedOutputBufferCount} error=${player.playerError}\n")
+                        report.appendText("$phase colored=$colored state=${player.playbackState} playing=${player.isPlaying} size=${player.videoSize} rendered=${(player as? ExoPlayer)?.videoDecoderCounters?.renderedOutputBufferCount} firstFrames=${firstFrames.get()} shutter=${viewHolder.get().findViewById<android.view.View>(androidx.media3.ui.R.id.exo_shutter).visibility} surfaceCommand=${player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)} videoSelected=${player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)} error=${player.playerError}\n")
                     }
                     // Default may expose the runner's emulated hardware decoder bug;
                     // software reference must work or this environment cannot validate video.
                     if (software) assertTrue("Native software probe has no video: ${report.readText()}", colored > 500)
                 } finally {
-                    scenario.onActivity { holder.get()?.release() }
+                    scenario.onActivity {
+                        viewHolder.get()?.player = null
+                        val player = holder.get()
+                        if (player is ExoPlayer) player.release() else player?.stop()
+                    }
                 }
             }
         }
