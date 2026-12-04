@@ -138,4 +138,5 @@ finally:
     adb('shell','settings','put','system','user_rotation','0')
     adb('shell','settings','put','system','accelerometer_rotation','1')
     (out/'logcat.txt').write_bytes(adb('logcat','-d'))
+    (out/'last-ui.xml').write_bytes(adb('exec-out','cat','/sdcard/mawja-video.xml'))
     screenshot('final')

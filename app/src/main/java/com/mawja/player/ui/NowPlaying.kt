@@ -22,6 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -491,7 +496,9 @@ private fun FullscreenVideo(
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize(), zoom = zoom, controls = true)
             Row(
-                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
+                Modifier.align(Alignment.TopEnd).fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout))
+                    .padding(12.dp)
                     .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
