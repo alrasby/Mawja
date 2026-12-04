@@ -27,8 +27,9 @@ class VideoDecoderProbeTest {
         val video = File(context.cacheDir, "native-video-probe.mp4")
         instrumentation.context.assets.open("portrait.mp4").use { input -> video.outputStream().use { input.copyTo(it) } }
         val report = File(context.filesDir, "video-decoder-probe.txt").apply { writeText("") }
-        for (phase in listOf("default", "software", "controller", "service-direct")) {
-            val software = phase == "software"
+        for (phase in listOf("default", "software", "default-late", "software-late", "controller", "service-direct", "service-late")) {
+            val software = phase.startsWith("software")
+            val lateAttach = phase.endsWith("-late") || phase == "controller"
             val holder = AtomicReference<Player>()
             val viewHolder = AtomicReference<PlayerView>()
             val firstFrames = java.util.concurrent.atomic.AtomicInteger()
@@ -42,7 +43,7 @@ class VideoDecoderProbeTest {
                         })
                         val player: Player = if (phase == "controller") {
                             requireNotNull((context.applicationContext as MawjaApp).container.player.controllerState.value)
-                        } else if (phase == "service-direct") {
+                        } else if (phase.startsWith("service-")) {
                             requireNotNull((context.applicationContext as MawjaApp).container.videoOutputPlayer.value)
                         } else ExoPlayer.Builder(activity, renderers).build()
                         holder.set(player)
@@ -54,14 +55,14 @@ class VideoDecoderProbeTest {
                         val view = PlayerView(activity).apply {
                             useController = false
                             setShutterBackgroundColor(Color.BLACK)
-                            if (phase != "controller") this.player = player
+                            if (!lateAttach) this.player = player
                         }
                         viewHolder.set(view)
                         activity.setContentView(view)
                         player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(video)))
                         player.prepare(); player.play()
                     }
-                    if (phase == "controller") {
+                    if (lateAttach) {
                         Thread.sleep(2500)
                         scenario.onActivity { viewHolder.get().player = holder.get() }
                     }
@@ -81,13 +82,13 @@ class VideoDecoderProbeTest {
                     }
                     // Require native references and the production direct service output.
                     // Keep the controller transport comparison as diagnostic evidence.
-                    if (phase != "controller") assertTrue("Native $phase probe has no video: ${report.readText()}", colored > 500)
+                    if (phase in listOf("default", "software", "service-direct")) assertTrue("Native $phase probe has no video: ${report.readText()}", colored > 500)
                 } finally {
                     scenario.onActivity {
                         viewHolder.get()?.player = null
                         val player = holder.get()
                         listenerHolder.get()?.let { player?.removeListener(it) }
-                        if (phase == "default" || phase == "software") (player as? ExoPlayer)?.release() else player?.stop()
+                        if (!phase.startsWith("service-") && phase != "controller") (player as? ExoPlayer)?.release() else player?.stop()
                     }
                 }
             }
