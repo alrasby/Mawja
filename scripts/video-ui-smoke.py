@@ -19,11 +19,37 @@ def find(label, tap=False):
         time.sleep(.5)
     raise AssertionError('Missing video UI: '+label)
 def session(): return adb('shell','dumpsys','media_session').decode()
+def playback_state():
+    s=session(); (out/'last-session.txt').write_text(s)
+    m=re.search(r'package=com\.mawja\.player\b.*?state=PlaybackState \{state=([A-Z]+\((\d+)\)|(\d+)), position=(\d+)',s,re.S)
+    assert m, 'Mawja MediaSession missing: '+s
+    return int(m[2] or m[3]),int(m[4])
 def position():
-    s = session(); (out/'last-session.txt').write_text(s)
-    m = re.search(r'state=(?:PAUSED\(2\)|2\b).*?position=(\d+)', s)
-    assert m, 'Video not paused: '+s
-    return int(m[1])
+    state,position=playback_state()
+    assert state==2, f'Video not paused: state={state}, position={position}'
+    return position
+def screen_size():
+    size=adb('shell','wm','size').decode()
+    return tuple(map(int,re.search(r'(\d+)x(\d+)',size).groups()))
+def tap_playback(label):
+    width,height=screen_size()
+    # Portrait preview may put the main controls below the fold. Scroll first;
+    # prefer the large Now Playing button over the covered mini-player button.
+    adb('shell','input','swipe',str(width//2),str(height*4//5),str(width//2),str(height//3),'300');time.sleep(.5)
+    for _ in range(4):
+        matches=[n for n in nodes() if label in (n.get('text'),n.get('content-desc'))]
+        if matches:
+            def area(n):
+                a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')));return (c-a)*(d-b)
+            n=max(matches,key=area);a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds')))
+            adb('shell','input','tap',str((a+c)//2),str((b+d)//2));time.sleep(.7);return
+        adb('shell','input','swipe',str(width//2),str(height*4//5),str(width//2),str(height//3),'300');time.sleep(.3)
+    raise AssertionError('Missing playback control: '+label)
+def scroll_top():
+    width,height=screen_size()
+    for _ in range(3):
+        adb('shell','input','swipe',str(width//2),str(height//3),str(width//2),str(height*4//5),'300')
+    time.sleep(.5)
 def screenshot(name):
     data=adb('exec-out','screencap','-p'); (out/(name+'.png')).write_bytes(data)
     return data
@@ -82,7 +108,7 @@ try:
         find(filename.removesuffix('.mp4'),tap=True)
         find('Full screen'); assert_video_image(name+'-preview')
         # Paused position must survive every surface/layout transition exactly.
-        adb('shell','input','keyevent','127');time.sleep(1)
+        tap_playback('Pause');scroll_top()
         before=position(); assert before>0
         find('Full screen',tap=True)
         # Android's first-use immersive education window temporarily covers app controls.
@@ -102,8 +128,8 @@ try:
         assert abs(position()-before)<1000, 'Fullscreen exit reset playback'
         adb('shell','settings','put','system','user_rotation','0');time.sleep(3)
         find('Full screen',tap=True);find('Exit full screen',tap=True);find('Full screen')
-        adb('shell','input','keyevent','126');time.sleep(2)
-        assert re.search(r'state=(?:PLAYING\(3\)|3\b)',session()), 'Playback did not resume'
+        tap_playback('Play');time.sleep(2)
+        assert playback_state()[0]==3, 'Playback did not resume'
         results.append({'video':name,'dimensions':size,'pausedPositionMs':before,'fitZoomRotationBackResume':'PASS'})
     crash=adb('logcat','-d','-b','crash').decode()
     assert 'FATAL EXCEPTION' not in crash, crash

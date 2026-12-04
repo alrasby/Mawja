@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
  * Keep a placeholder surface on that OS; preserve the default path elsewhere.
  * Upstream reproduction and recommended override: androidx/media#2059.
  */
+@android.annotation.SuppressLint("UnsafeOptInUsageError")
 internal class MawjaRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
         context: Context,
