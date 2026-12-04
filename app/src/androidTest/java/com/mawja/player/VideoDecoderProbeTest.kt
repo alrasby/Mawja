@@ -1,0 +1,68 @@
+package com.mawja.player
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import androidx.media3.ui.PlayerView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.util.concurrent.atomic.AtomicReference
+
+/** Isolate emulator codec/GPU errors from Compose, MediaController and app UI. */
+class VideoDecoderProbeTest {
+    @Test fun nativePlayerHardwareAndSoftwareFrameProbe() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val video = File(context.cacheDir, "native-video-probe.mp4")
+        instrumentation.context.assets.open("portrait.mp4").use { input -> video.outputStream().use { input.copyTo(it) } }
+        val report = File(context.filesDir, "video-decoder-probe.txt").apply { writeText("") }
+        for (software in listOf(false, true)) {
+            val phase = if (software) "software" else "default"
+            val holder = AtomicReference<ExoPlayer>()
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                try {
+                    scenario.onActivity { activity ->
+                        val renderers = DefaultRenderersFactory(activity)
+                        if (software) renderers.setMediaCodecSelector(MediaCodecSelector { mime, secure, tunneling ->
+                            MediaCodecUtil.getDecoderInfos(mime, secure, tunneling).filter { it.softwareOnly }
+                        })
+                        val player = ExoPlayer.Builder(activity, renderers).build()
+                        holder.set(player)
+                        activity.setContentView(PlayerView(activity).apply { useController = false; this.player = player })
+                        player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(video)))
+                        player.prepare(); player.play()
+                    }
+                    Thread.sleep(5000)
+                    val image = instrumentation.uiAutomation.takeScreenshot()
+                    var colored = 0
+                    for (y in image.height / 5 until image.height / 2) for (x in image.width * 3 / 10 until image.width * 7 / 10) {
+                        val pixel = image.getPixel(x, y)
+                        val rgb = listOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                        if (rgb.max() > 110 && rgb.max() - rgb.min() > 90) colored++
+                    }
+                    File(context.filesDir, "video-decoder-$phase.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    image.recycle()
+                    scenario.onActivity {
+                        val player = holder.get()
+                        report.appendText("$phase colored=$colored state=${player.playbackState} playing=${player.isPlaying} size=${player.videoSize} rendered=${player.videoDecoderCounters?.renderedOutputBufferCount} error=${player.playerError}\n")
+                    }
+                    // Default may expose the runner's emulated hardware decoder bug;
+                    // software reference must work or this environment cannot validate video.
+                    if (software) assertTrue("Native software probe has no video: ${report.readText()}", colored > 500)
+                } finally {
+                    scenario.onActivity { holder.get()?.release() }
+                }
+            }
+        }
+        video.delete()
+    }
+}

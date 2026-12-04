@@ -31,6 +31,7 @@ val releaseSigningReady = File(releaseKeystorePath).isFile && releaseKeystorePas
 android {
     namespace = "com.mawja.player"
     compileSdk = 37
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("scripts/testdata"))
 
     defaultConfig {
         applicationId = "com.mawja.player"
