@@ -7,9 +7,17 @@ package = sys.argv[2] if len(sys.argv) > 2 else 'com.mawja.player'
 def adb(*args): return subprocess.check_output(['adb', *args], timeout=40)
 def nodes():
     adb('shell','rm','-f','/sdcard/mawja-video.xml')
-    result=adb('shell', 'uiautomator', 'dump', '/sdcard/mawja-video.xml')
-    assert b'ERROR' not in result, 'UI hierarchy did not become idle: '+result.decode(errors='replace')
+    result = subprocess.run(
+        ['adb','shell','uiautomator','dump','/sdcard/mawja-video.xml'],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True, timeout=40,
+    ).stdout
+    if b'could not get idle state' in result:
+        raise UiBusy(result.decode(errors='replace'))
+    assert b'ERROR' not in result, result.decode(errors='replace')
     return list(ET.fromstring(adb('exec-out', 'cat', '/sdcard/mawja-video.xml')).iter('node'))
+
+class UiBusy(AssertionError):
+    pass
 def bounds(node):
     return tuple(map(int, re.findall(r'\d+', node.get('bounds'))))
 def find(label, tap=False, bottommost=False):
@@ -57,7 +65,7 @@ def hide_native_controls():
     # Use current screenshot dimensions because wm size stays unrotated.
     data=adb('exec-out','screencap','-p')
     width,height=struct.unpack('>II',data[16:24])
-    adb('shell','input','tap',str(width*19//20),str(height*2//5));time.sleep(.5)
+    adb('shell','input','tap',str(width*3//5),str(height//3));time.sleep(.5)
 def scroll_top():
     width,height=screen_size()
     for _ in range(3):
@@ -153,7 +161,15 @@ try:
         find('Fit video',tap=True)
         adb('shell','settings','put','system','user_rotation','1');time.sleep(3)
         hide_native_controls()
-        find('Exit full screen'); assert_video_image(name+'-rotated')
+        try:
+            find('Exit full screen')
+        except UiBusy:
+            hide_native_controls()
+            find('Exit full screen')
+        rotated = screenshot(name+'-rotated-viewport')
+        rotated_width,rotated_height = struct.unpack('>II',rotated[16:24])
+        assert rotated_width > rotated_height, 'The display did not rotate'
+        assert_video_image(name+'-rotated')
         assert abs(position()-before)<1000, 'Rotation reset playback'
         find('Exit full screen',tap=True);find('Full screen')
         assert abs(position()-before)<1000, 'Fullscreen exit reset playback'
