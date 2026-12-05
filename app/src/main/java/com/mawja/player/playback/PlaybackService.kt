@@ -38,7 +38,6 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.mawja.player.data.localizedContext
-import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
@@ -498,40 +497,37 @@ class PlaybackService : MediaLibraryService() {
             mediaItems: MutableList<MediaItem>,
             startIndex: Int,
             startPositionMs: Long,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = Futures.transform(
-            onAddMediaItems(mediaSession, controller, mediaItems),
-            { playable ->
-                val requestedIndex = startIndex.coerceAtLeast(0)
-                val targetId = mediaItems.getOrNull(requestedIndex)?.mediaId
-                val resolvedIndex = playable.indexOfFirst { it.mediaId == targetId }
-                val key = resumeKey(playable.getOrNull(resolvedIndex))
-                val saved = if (key != null && startPositionMs <= 0L) {
-                    resumePositions.getLong(key, 0L)
-                } else 0L
-                MediaSession.MediaItemsWithStartPosition(
-                    playable,
-                    if (resolvedIndex >= 0 && (startIndex != C.INDEX_UNSET || saved > 0L)) resolvedIndex else C.INDEX_UNSET,
-                    if (saved > 0L) saved else startPositionMs,
-                )
-            },
-            MoreExecutors.directExecutor(),
-        )
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val playable = resolveMediaItems(controller, mediaItems)
+            val targetId = mediaItems.getOrNull(startIndex.coerceAtLeast(0))?.mediaId
+            val resolvedIndex = playable.indexOfFirst { it.mediaId == targetId }
+            val key = resumeKey(playable.getOrNull(resolvedIndex))
+            val saved = if (key != null && startPositionMs <= 0L) resumePositions.getLong(key, 0L) else 0L
+            val index = if (saved > 0L || startIndex != C.INDEX_UNSET) resolvedIndex else C.INDEX_UNSET
+            return Futures.immediateFuture(
+                MediaSession.MediaItemsWithStartPosition(playable, index, if (saved > 0L) saved else startPositionMs),
+            )
+        }
 
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> {
-            val playable = mediaItems.mapNotNull { item ->
-                if (controller.uid == applicationInfo.uid) {
-                    val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
-                    uri?.let { item.buildUpon().setUri(it).build() }
-                } else {
-                    autoTracks[item.mediaId]?.forCarAudio()?.takeIf { !it.isVideo && it.playbackUri != null }?.toMediaItem()
-                }
-            }.toMutableList()
-            return Futures.immediateFuture(playable)
-        }
+        ): ListenableFuture<MutableList<MediaItem>> =
+            Futures.immediateFuture(resolveMediaItems(controller, mediaItems))
+
+        private fun resolveMediaItems(
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+        ): MutableList<MediaItem> = mediaItems.mapNotNull { item ->
+            if (controller.uid == applicationInfo.uid) {
+                val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+                uri?.let { item.buildUpon().setUri(it).build() }
+            } else {
+                autoTracks[item.mediaId]?.forCarAudio()?.takeIf { !it.isVideo && it.playbackUri != null }?.toMediaItem()
+            }
+        }.toMutableList()
+
     }
 
     private suspend fun libraryChildren(parentId: String): List<MediaItem> = when {
