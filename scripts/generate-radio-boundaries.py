@@ -42,5 +42,5 @@ def main(source, destination):
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        raise SystemExit("Usage: generate-radio-boundaries.py input.geojson output.gz")
+        raise SystemExit("Usage: generate-radio-boundaries.py input.geojson output.bin")
     main(*sys.argv[1:])

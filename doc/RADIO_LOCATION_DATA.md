@@ -10,5 +10,5 @@ The bundled data comes from Natural Earth 5.1.2 admin-0 map units at 1:50m. Natu
 Regenerate the asset from the pinned GeoJSON as follows.
 
 ```sh
-python scripts/generate-radio-boundaries.py ne_50m_admin_0_map_units.geojson app/src/main/assets/radio/country-boundaries.gz
+python scripts/generate-radio-boundaries.py ne_50m_admin_0_map_units.geojson app/src/main/assets/radio/country-boundaries.bin
 ```

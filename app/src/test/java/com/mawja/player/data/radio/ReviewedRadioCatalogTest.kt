@@ -18,11 +18,14 @@ class ReviewedRadioCatalogTest {
             assertTrue(it.streamUrl.startsWith("https://"))
             assertTrue(it.countryCode.matches(Regex("[A-Z]{2}")))
             assertFalse(it.categories.isEmpty())
-            assertTrue(it.matches(RadioFilters.world, it.countryCode, "ar"))
-            assertFalse(it.matches(RadioFilters.world, "ZZ", "ar"))
-            assertFalse(it.matches(RadioFilters.world, it.countryCode, "english"))
+            assertTrue(it.matches(RadioFilters.world, it.countryCode, it.language))
+            assertFalse(it.matches(RadioFilters.world, "ZZ", it.language))
+            assertFalse(it.matches(RadioFilters.world, it.countryCode, "japanese"))
             assertTrue(it.matches(RadioFilters.local, it.countryCode, null))
         }
+        val ziz = catalog.single { it.id == "ziz-radio" }
+        assertTrue(ziz.matches(RadioFilters.world, "KN", "english"))
+        assertFalse(ziz.matches(RadioFilters.world, "KN", "arabic"))
         assertTrue(catalog.single { it.id == "sky-ar" }.matches(RadioFilters.news, "AE", "arabic"))
         assertTrue(catalog.single { it.id == "aja-ar" }.matches(RadioFilters.news, "QA", "العربية"))
         assertFalse(catalog.single { it.id == "arabiya99" }.matches(RadioFilters.news, "AE", "arabic"))
@@ -62,7 +65,7 @@ class ReviewedRadioCatalogTest {
         catalog.forEach { station ->
             RadioFilters.all.filter { it.tag != null }.forEach { filter ->
                 assertEquals("${station.id}/${filter.id}", filter.id in station.categories,
-                    station.matches(filter, station.countryCode, "arabic"))
+                    station.matches(filter, station.countryCode, station.language))
                 assertFalse(station.matches(filter, "ZZ", "arabic"))
             }
         }

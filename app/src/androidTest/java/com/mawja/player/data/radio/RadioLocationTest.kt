@@ -72,11 +72,12 @@ class RadioLocationTest {
 
     @Test
     fun offlineBoundariesAndDirectoryFallbackKeepCountryScope() = runBlocking {
-        val map = context.assets.open("radio/country-boundaries.gz").use(::RadioCountryBoundaries)
+        val map = context.assets.open("radio/country-boundaries.bin").use(::RadioCountryBoundaries)
         assertEquals("OM", map.countryAt(17.02, 54.09))
         assertEquals("BH", map.countryAt(26.19, 50.55))
         assertEquals("GB", map.countryAt(51.50, -0.12))
         assertEquals("JP", map.countryAt(35.68, 139.76))
+        assertEquals("XK", map.countryAt(42.66, 21.16))
         assertNull(map.countryAt(0.0, -30.0))
         assertNull(map.countryAt(Double.NaN, 0.0))
 

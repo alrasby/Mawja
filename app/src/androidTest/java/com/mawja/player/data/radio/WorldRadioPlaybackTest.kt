@@ -22,7 +22,7 @@ class WorldRadioPlaybackTest {
     fun loadsCountriesAndPlaysAudioFromEachSampledCountry() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val container = (context.applicationContext as MawjaApp).container
-        val countries = "OM AE SA QA KW BH EG LB TN MA GB FR DE US CA BR IN JP AU ZA".split(' ')
+        val countries = "OM AE SA QA KW BH EG LB TN MA GB FR DE US CA BR IN JP AU ZA CN KR KN".split(' ')
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         val playable = mutableListOf<String>()
         try {

@@ -49,7 +49,10 @@ jobs:
           python scripts/test-verify-release.py
           python scripts/test-media-session-state.py
       - name: Unit tests and test APKs
-        run: ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest writeAuditDependencies --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest writeAuditDependencies --stacktrace
+          unzip -p app/build/outputs/apk/debug/app-debug.apk assets/radio/country-boundaries.bin | cmp - app/src/main/assets/radio/country-boundaries.bin
       - name: Audit exact production dependencies
         run: python scripts/audit-dependencies.py
       - uses: actions/upload-artifact@v4

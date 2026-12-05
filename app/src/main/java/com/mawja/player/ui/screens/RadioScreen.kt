@@ -64,6 +64,10 @@ fun RadioScreen() {
         granted = hasLocation()
         locationRequest++
     }
+    fun useLocation() {
+        vm.selectLocalCountry(null)
+        if (granted) locationRequest++ else launcher.launch(permissions)
+    }
     LaunchedEffect(granted, locationRequest, isLocal, manualCountry) {
         if (!isLocal || manualCountry != null) return@LaunchedEffect
         locating = granted
@@ -92,10 +96,7 @@ fun RadioScreen() {
         if (isLocal) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = {
-                    vm.selectLocalCountry(null)
-                    if (granted) locationRequest++ else launcher.launch(permissions)
-                }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.radio_use_location)) }
+                OutlinedButton(onClick = ::useLocation, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.radio_use_location)) }
                 OutlinedButton(onClick = { picker = "local" }, modifier = Modifier.weight(1f)) {
                     Text(localCountry?.let { Locale("", it).getDisplayCountry(locale) }
                         ?: stringResource(R.string.radio_choose_country_short), maxLines = 2)
@@ -138,6 +139,7 @@ fun RadioScreen() {
             },
             onSelect = { value ->
                 when {
+                    isLocalPicker && value == null -> useLocation()
                     isLocalPicker -> vm.selectLocalCountry(value)
                     isCountryPicker -> vm.selectCountry(value)
                     else -> vm.selectLanguage(value)

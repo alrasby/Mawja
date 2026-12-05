@@ -132,7 +132,7 @@ class RadioRepository(private val context: Context, private val client: OkHttpCl
     }
 
     private val countryBoundaries by lazy {
-        context.assets.open("radio/country-boundaries.gz").use(::RadioCountryBoundaries)
+        context.assets.open("radio/country-boundaries.bin").use(::RadioCountryBoundaries)
     }
 
     private val unavailableStreams by lazy {
@@ -586,4 +586,4 @@ internal fun isPlayableRadioUrl(value: String): Boolean {
         .any { url.host == it || url.host.endsWith(".$it") }
 }
 
-internal val radioCountryCodes: Set<String> = Locale.getISOCountries().toSet()
+internal val radioCountryCodes: Set<String> = Locale.getISOCountries().toSet() + "XK"

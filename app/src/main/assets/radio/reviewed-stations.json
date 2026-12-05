@@ -797,5 +797,24 @@
       "Asharq News TV"
     ],
     "isTvAudio": true
+  },
+  {
+    "id": "ziz-radio",
+    "name": "ZIZ Radio 96.1 FM",
+    "countryCode": "KN",
+    "city": "Basseterre",
+    "language": "english",
+    "categories": [
+      "news",
+      "talk",
+      "music"
+    ],
+    "streamUrl": "https://media.slactech.com:8014/stream",
+    "homepage": "https://zizonline.com/radio/",
+    "sourcePage": "https://zizonline.com/radio/",
+    "checkedAt": "2026-12-05",
+    "aliases": [
+      "ZIZ Radio"
+    ]
   }
 ]
