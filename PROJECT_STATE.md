@@ -1,3 +1,7 @@
+# Side-by-side trial APK — 2026-12-05
+
+The radio verification branch builds `Mawja-Trial.apk` with `assembleTrial`. Its package is `com.mawja.player.trial` and its launcher shows Mawja Trial or موجّه التجريبي. The APK is test-signed with debugging disabled. Android 15 emulator installation and launch passed for both the main and trial packages in [CI 47487334521](https://github.com/alrasby/mawja/actions/runs/47487334521) on source `bdca269d8f54dd4c6443a2901ca17ea1c9505994`. The [trial artifact](https://github.com/alrasby/mawja/actions/runs/47487334521/artifacts/15919655429) contains the APK and checksum. Secure Folder behavior requires a Samsung handset.
+
 # Radio and location verification — 2026-12-05
 
 The radio verification branch adds Android approximate-location provider fallback, offline country boundaries, and manual country selection from Local. World country lookup can use all four directory mirrors. The official ZIZ HTTPS feed restores a direct option for Saint Kitts and Nevis. [GitHub Actions 47484706717](https://github.com/alrasby/mawja/actions/runs/47484706717) passed Android 10 and 15 location tests and live app playback for 23 sampled countries. Audio payloads were observed from at least one link for 231 of 234 directory codes in separate host checks. Details and remaining gaps are in [the radio verification record](doc/RADIO_LOCATION_DATA.md).
