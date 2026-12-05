@@ -153,7 +153,13 @@ try:
             assert right < width//4 if edge == 'left' else left > width*3//4, button.attrib
         hide_native_controls()
         screenshot(name+'-native-controls')
-        find('Settings',tap=True)
+        try:
+            find('Settings',tap=True)
+        except UiBusy:
+            # The Media3 progress view can keep UIAutomator busy even while paused.
+            density = int(re.findall(r'(\d+)', adb('shell','wm','density').decode())[-1])
+            adb('shell','input','tap',str(width - 26*density//160),str(height - 94*density//160))
+            time.sleep(.5)
         speed = find('Speed')
         audio = find('Audio')
         for option in (speed, audio, find('Close')):
