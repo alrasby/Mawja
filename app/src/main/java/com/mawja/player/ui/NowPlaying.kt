@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.view.LayoutInflater
+import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.animation.animateColorAsState
@@ -75,6 +77,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -475,6 +478,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     if (fullscreen && track.isVideo && renderPlayer != null) {
         FullscreenVideo(
             renderPlayer = renderPlayer,
+            allowPictureAdjustment = track.source == SourceType.LOCAL,
             zoom = zoom,
             onToggleZoom = { zoom = !zoom },
             onExitFullscreen = { fullscreen = false },
@@ -536,12 +540,16 @@ private fun VideoPlayerSurface(
     modifier: Modifier,
     zoom: Boolean = false,
     controllerInsets: Insets? = null,
+    pictureAdjustment: VideoPictureAdjustment = VideoPictureAdjustment.ORIGINAL,
+    onSurface: ((View?) -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
 ) {
     AndroidView(
         modifier = modifier.background(Color.Black),
         factory = { context ->
-            PlayerView(context).apply {
+            val playerView = if (pictureAdjustment == VideoPictureAdjustment.ORIGINAL) PlayerView(context)
+                else LayoutInflater.from(context).inflate(R.layout.enhanced_video_player, null) as PlayerView
+            playerView.apply {
                 useController = false
                 if (onSettings != null) {
                     findViewById<View>(Media3UiR.id.exo_settings).setOnClickListener { onSettings() }
@@ -572,6 +580,8 @@ private fun VideoPlayerSurface(
             }
             view.resizeMode = if (zoom) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
             view.player = renderPlayer
+            (view.videoSurfaceView as? TextureView)?.setLayerPaint(pictureAdjustment.paint())
+            onSurface?.invoke(view.videoSurfaceView)
         },
         onRelease = { view -> view.player = null },
     )
@@ -581,6 +591,7 @@ private fun VideoPlayerSurface(
 @Composable
 private fun FullscreenVideo(
     renderPlayer: Player,
+    allowPictureAdjustment: Boolean,
     zoom: Boolean,
     onToggleZoom: () -> Unit,
     onExitFullscreen: () -> Unit,
@@ -600,6 +611,9 @@ private fun FullscreenVideo(
             onDispose { insets.show(WindowInsetsCompat.Type.systemBars()) }
         }
         var showSettings by rememberSaveable { mutableStateOf(false) }
+        var pictureAdjustment by rememberSaveable { mutableStateOf(VideoPictureAdjustment.ORIGINAL) }
+        var videoSurface by remember { mutableStateOf<View?>(null) }
+        val useEnhancedSurface = pictureAdjustment != VideoPictureAdjustment.ORIGINAL
         val safeInsets = WindowInsets.statusBarsIgnoringVisibility
             .union(WindowInsets.navigationBarsIgnoringVisibility)
             .union(WindowInsets.displayCutout)
@@ -612,7 +626,13 @@ private fun FullscreenVideo(
             safeInsets.getBottom(density) + with(density) { 16.dp.roundToPx() },
         )
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize(), zoom, controllerInsets) { showSettings = true }
+            key(useEnhancedSurface) {
+                VideoPlayerSurface(
+                    renderPlayer, Modifier.fillMaxSize(), zoom, controllerInsets, pictureAdjustment,
+                    onSurface = { videoSurface = it },
+                    onSettings = { showSettings = true },
+                )
+            }
             Box(Modifier.fillMaxSize().windowInsetsPadding(safeInsets).padding(8.dp)) {
                 IconButton(
                     onClick = onToggleZoom,
@@ -637,22 +657,40 @@ private fun FullscreenVideo(
                 }
             }
         }
-        if (showSettings) VideoPlaybackSettings(renderPlayer) { showSettings = false }
+        if (showSettings) VideoPlaybackSettings(
+            player = renderPlayer,
+            allowPictureAdjustment = allowPictureAdjustment,
+            pictureAdjustment = pictureAdjustment,
+            onSetPicture = { pictureAdjustment = it },
+            analyzePicture = { analyzeVideoPicture(videoSurface) },
+            onClose = { showSettings = false },
+        )
     }
 }
 
-private enum class VideoSettingsPage { MAIN, SPEED, AUDIO }
+private enum class VideoSettingsPage { MAIN, SPEED, AUDIO, PICTURE }
 
 @Composable
 @SuppressLint("UnsafeOptInUsageError")
-private fun VideoPlaybackSettings(player: Player, onClose: () -> Unit) {
+private fun VideoPlaybackSettings(
+    player: Player,
+    allowPictureAdjustment: Boolean,
+    pictureAdjustment: VideoPictureAdjustment,
+    onSetPicture: (VideoPictureAdjustment) -> Unit,
+    analyzePicture: suspend () -> VideoPictureAdjustment?,
+    onClose: () -> Unit,
+) {
     var page by rememberSaveable { mutableStateOf(VideoSettingsPage.MAIN) }
     val resources = LocalContext.current.resources
+    val scope = rememberCoroutineScope()
+    var analyzing by remember { mutableStateOf(false) }
+    var automaticResult by remember { mutableStateOf<VideoPictureAdjustment?>(null) }
+    var analysisFailed by remember { mutableStateOf(false) }
     val names = remember(resources) { DefaultTrackNameProvider(resources) }
     val tracks = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
     val speedLabel = stringResource(Media3UiR.string.exo_controls_playback_speed)
     val audioLabel = stringResource(Media3UiR.string.exo_track_selection_title_audio)
-    val back = { if (page == VideoSettingsPage.MAIN) onClose() else page = VideoSettingsPage.MAIN }
+    val back = { if (page == VideoSettingsPage.MAIN || analyzing) onClose() else page = VideoSettingsPage.MAIN }
     GlassDialog(
         onDismissRequest = back,
         title = {
@@ -660,6 +698,7 @@ private fun VideoPlaybackSettings(player: Player, onClose: () -> Unit) {
                 VideoSettingsPage.MAIN -> stringResource(R.string.settings)
                 VideoSettingsPage.SPEED -> speedLabel
                 VideoSettingsPage.AUDIO -> audioLabel
+                VideoSettingsPage.PICTURE -> stringResource(R.string.video_picture)
             })
         },
         text = {
@@ -673,6 +712,11 @@ private fun VideoPlaybackSettings(player: Player, onClose: () -> Unit) {
                         onClick = { page = VideoSettingsPage.AUDIO },
                         enabled = tracks.isNotEmpty() && player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS),
                     ) { Text(audioLabel) }
+                    if (allowPictureAdjustment) {
+                        TextButton(onClick = { page = VideoSettingsPage.PICTURE }) {
+                            Text(stringResource(R.string.video_picture))
+                        }
+                    }
                 }
                 VideoSettingsPage.SPEED -> {
                     val speeds = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
@@ -681,6 +725,37 @@ private fun VideoPlaybackSettings(player: Player, onClose: () -> Unit) {
                         VideoSettingOption(label, player.playbackParameters.speed == speed) {
                             if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) player.setPlaybackSpeed(speed)
                             onClose()
+                        }
+                    }
+                }
+                VideoSettingsPage.PICTURE -> {
+                    TextButton(
+                        enabled = !analyzing,
+                        onClick = {
+                            scope.launch {
+                                analyzing = true
+                                analysisFailed = false
+                                val result = analyzePicture()
+                                automaticResult = result
+                                analysisFailed = result == null
+                                if (result != null) onSetPicture(result)
+                                analyzing = false
+                            }
+                        },
+                    ) { Text(stringResource(if (analyzing) R.string.video_picture_analyzing else R.string.video_picture_auto)) }
+                    automaticResult?.let { result ->
+                        Text(stringResource(R.string.video_picture_auto_result, stringResource(result.label)))
+                    }
+                    if (analysisFailed) Text(stringResource(R.string.video_picture_unavailable))
+                    for (adjustment in VideoPictureAdjustment.entries) {
+                        VideoSettingOption(
+                            stringResource(adjustment.label),
+                            adjustment == pictureAdjustment,
+                            enabled = !analyzing,
+                        ) {
+                            automaticResult = null
+                            analysisFailed = false
+                            onSetPicture(adjustment)
                         }
                     }
                 }
@@ -719,12 +794,12 @@ private fun VideoPlaybackSettings(player: Player, onClose: () -> Unit) {
 }
 
 @Composable
-private fun VideoSettingOption(label: String, isSelected: Boolean, onClick: () -> Unit) {
+private fun VideoSettingOption(label: String, isSelected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).selectable(isSelected, role = Role.RadioButton, onClick = onClick),
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).selectable(isSelected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = isSelected, onClick = null)
+        RadioButton(selected = isSelected, onClick = null, enabled = enabled)
         Text(label, Modifier.padding(12.dp))
     }
 }

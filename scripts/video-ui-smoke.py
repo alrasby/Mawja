@@ -66,6 +66,15 @@ def hide_native_controls():
     data=adb('exec-out','screencap','-p')
     width,height=struct.unpack('>II',data[16:24])
     adb('shell','input','tap',str(width*3//5),str(height//3));time.sleep(.5)
+def open_fullscreen_settings(width, height):
+    try:
+        find('Settings',tap=True)
+    except UiBusy:
+        # Native progress accessibility events can keep the UI hierarchy busy.
+        density = int(re.findall(r'(\d+)', adb('shell','wm','density').decode())[-1])
+        adb('shell','input','tap',str(width - 26*density//160),str(height - 94*density//160))
+        time.sleep(.5)
+
 def scroll_top():
     width,height=screen_size()
     for _ in range(3):
@@ -85,7 +94,7 @@ def assert_video_image(name):
         elif kind==b'IDAT': compressed+=chunk
     assert depth==8 and color in (2,6) and interlace==0, 'Unsupported screencap PNG'
     channels=4 if color==6 else 3; stride=width*channels; raw=zlib.decompress(compressed)
-    previous=bytearray(stride); offset=0; saturated=0
+    previous=bytearray(stride); offset=0; saturated=0; dark_channels=[]
     for y in range(height):
         kind=raw[offset]; row=bytearray(raw[offset+1:offset+1+stride]);offset+=stride+1
         for i in range(stride):
@@ -101,10 +110,12 @@ def assert_video_image(name):
         if height//5<=y<height//2:
             for x in range(width*3//10,width*7//10):
                 rgb=row[x*channels:x*channels+3]
-                if max(rgb)>110 and max(rgb)-min(rgb)>90: saturated+=1
+                if max(rgb)>110 and max(rgb)-min(rgb)>90:
+                    saturated+=1
+                    dark_channels.append(min(rgb))
         previous=row
     assert saturated>500, f'{name}: no decoded color bars visible ({saturated} pixels)'
-    return saturated
+    return sum(dark_channels) / len(dark_channels)
 results=[]
 original_confirmation=adb('shell','settings','get','secure','immersive_mode_confirmations').decode().strip()
 try:
@@ -153,13 +164,7 @@ try:
             assert right < width//4 if edge == 'left' else left > width*3//4, button.attrib
         hide_native_controls()
         screenshot(name+'-native-controls')
-        try:
-            find('Settings',tap=True)
-        except UiBusy:
-            # The Media3 progress view can keep UIAutomator busy even while paused.
-            density = int(re.findall(r'(\d+)', adb('shell','wm','density').decode())[-1])
-            adb('shell','input','tap',str(width - 26*density//160),str(height - 94*density//160))
-            time.sleep(.5)
+        open_fullscreen_settings(width,height)
         speed = find('Speed')
         audio = find('Audio')
         for option in (speed, audio, find('Close')):
@@ -174,7 +179,23 @@ try:
             hide_native_controls()
             find('Exit full screen')
         assert abs(position()-before)<1000, 'Settings reset playback'
-        assert_video_image(name+'-fullscreen-fit')
+        baseline = assert_video_image(name+'-fullscreen-fit')
+        # Run the model against the actual displayed frame, then exercise a
+        # manual correction and inspect the decoded pixels after the switch.
+        if name == 'portrait':
+            hide_native_controls()
+            open_fullscreen_settings(width,height)
+            find('Picture enhancement',tap=True)
+            find('AI auto adjust',tap=True)
+            assert any(n.get('text','').startswith('AI recommendation') for n in nodes())
+            screenshot(name+'-picture-auto')
+            find('Brighter image',tap=True)
+            adb('shell','input','keyevent','4');time.sleep(.5)
+            adb('shell','input','keyevent','4');time.sleep(1)
+            hide_native_controls()
+            bright = assert_video_image(name+'-picture-brighter')
+            assert bright > baseline + 3, f'Brightness did not change rendered pixels: {baseline} -> {bright}'
+            assert abs(position()-before)<1000, 'Picture adjustment reset playback'
         find('Zoom to fill (crops edges)',tap=True)
         find('Fit video'); assert_video_image(name+'-fullscreen-zoom')
         assert abs(position()-before)<1000, 'Zoom reset playback'

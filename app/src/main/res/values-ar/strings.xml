@@ -166,4 +166,12 @@
     <string name="queue_move_up">نقل %1$s إلى الأعلى</string>
     <string name="queue_move_down">نقل %1$s إلى الأسفل</string>
     <string name="queue_remove">إزالة %1$s من قائمة الانتظار</string>
+    <string name="video_picture">تحسين الصورة</string>
+    <string name="video_picture_original">الصورة الأصلية</string>
+    <string name="video_picture_brighter">صورة أكثر سطوعًا</string>
+    <string name="video_picture_contrast">تباين أعلى</string>
+    <string name="video_picture_auto">ضبط تلقائي بالذكاء الاصطناعي</string>
+    <string name="video_picture_analyzing">جارٍ تحليل الصورة…</string>
+    <string name="video_picture_auto_result">اقتراح الذكاء الاصطناعي · %1$s</string>
+    <string name="video_picture_unavailable">تعذّر تحليل الصورة. حاول مجددًا أثناء ظهور الفيديو.</string>
 </resources>

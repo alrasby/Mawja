@@ -166,4 +166,12 @@
     <string name="queue_move_up">Move %1$s up</string>
     <string name="queue_move_down">Move %1$s down</string>
     <string name="queue_remove">Remove %1$s from queue</string>
+    <string name="video_picture">Picture enhancement</string>
+    <string name="video_picture_original">Original</string>
+    <string name="video_picture_brighter">Brighter image</string>
+    <string name="video_picture_contrast">Higher contrast</string>
+    <string name="video_picture_auto">AI auto adjust</string>
+    <string name="video_picture_analyzing">Analyzing frame…</string>
+    <string name="video_picture_auto_result">AI recommendation · %1$s</string>
+    <string name="video_picture_unavailable">Could not analyze this frame. Try again while the video is visible.</string>
 </resources>

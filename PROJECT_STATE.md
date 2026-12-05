@@ -1,3 +1,7 @@
+# Optional fullscreen picture adjustment — 2026-12-05
+
+Local fullscreen videos now offer original picture, brighter image, higher contrast and an on-device AI recommendation. Automatic adjustment samples one displayed frame and uses a small nearest-centroid model trained on synthetic exposure and contrast distortions. Correction is display-only and session-scoped, with the original SurfaceView retained until adjustment is applied. No upscale, denoise or export is included. Trial verification checks the actual output and playback position.
+
 # Fullscreen playback settings — 2026-12-05
 
 The fullscreen gear opens settings in a centered dialog instead of Media3's gear-anchored popup. Playback speed and audio track selection use the same player. The [Android 15 trial](https://github.com/alrasby/mawja/actions/runs/47524626896) passed menu bounds, speed selection, position, rotation, and folder navigation for portrait and landscape clips. Playback continuity tests also passed, including clearing the saved position when seeking back to the start. The [verified APK](https://github.com/alrasby/mawja/actions/runs/47524626896/artifacts/15934942495) is from source `db5d195a4649a7b27eca1210f4dc0357d80e6827`. Track switching with multiple audio streams and Samsung hardware remain unverified. Device-side AI video enhancement was discussed as a separate feature.
