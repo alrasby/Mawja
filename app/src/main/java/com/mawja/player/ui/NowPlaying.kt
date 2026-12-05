@@ -441,7 +441,11 @@ fun NowPlayingScreen(onClose: () -> Unit) {
             renderPlayer = renderPlayer,
             zoom = zoom,
             onToggleZoom = { zoom = !zoom },
-            onClose = { fullscreen = false },
+            onExitFullscreen = { fullscreen = false },
+            onBack = {
+                fullscreen = false
+                onClose()
+            },
         )
     }
 
@@ -501,16 +505,17 @@ private fun VideoPlayerSurface(
     )
 }
 
-/** A separate window keeps fullscreen insets and Back handling local to the video. */
+/** A separate window keeps immersive system bars scoped to fullscreen. */
 @Composable
 private fun FullscreenVideo(
     renderPlayer: Player,
     zoom: Boolean,
     onToggleZoom: () -> Unit,
-    onClose: () -> Unit,
+    onExitFullscreen: () -> Unit,
+    onBack: () -> Unit,
 ) {
     Dialog(
-        onDismissRequest = onClose,
+        onDismissRequest = onBack,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val view = LocalView.current
@@ -531,7 +536,7 @@ private fun FullscreenVideo(
             safeInsets.getLeft(density, layoutDirection),
             safeInsets.getTop(density),
             safeInsets.getRight(density, layoutDirection),
-            safeInsets.getBottom(density),
+            safeInsets.getBottom(density) + with(density) { 16.dp.roundToPx() },
         )
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize(), zoom, controllerInsets)
@@ -551,7 +556,7 @@ private fun FullscreenVideo(
                     )
                 }
                 IconButton(
-                    onClick = onClose,
+                    onClick = onExitFullscreen,
                     modifier = Modifier.align(Alignment.TopEnd)
                         .background(Color.Black.copy(alpha = 0.65f), CircleShape),
                 ) {

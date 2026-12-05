@@ -102,6 +102,7 @@ try:
     adb('shell','settings','put','system','accelerometer_rotation','0')
     adb('shell','settings','put','system','user_rotation','0')
     adb('shell','pm','grant',package,'android.permission.READ_MEDIA_VIDEO')
+    adb('shell','pm','grant',package,'android.permission.READ_MEDIA_AUDIO')
     for name, size in [('portrait','180x320'),('landscape','320x180')]:
         filename='MawjaVideo_'+name+'.mp4'; local=out/filename
         shutil.copyfile(pathlib.Path(__file__).parent/'testdata'/(name+'.mp4'), local)
@@ -118,7 +119,18 @@ try:
         adb('shell','am','force-stop',package)
         adb('shell','am','start','-W','-n',package+'/com.mawja.player.MainActivity','-a','android.intent.action.VIEW','-d',uri,'-t','video/mp4','--grant-read-uri-permission')
         time.sleep(4)
-        find(filename.removesuffix('.mp4'),tap=True)
+        find('Device',tap=True)
+        find('Movies',tap=True)
+        find('Play all')
+        # Open the mini-player while retaining the open folder underneath.
+        title = filename.removesuffix('.mp4')
+        find(title)
+        _,top,_,bottom = max(
+            (tuple(map(int,re.findall(r'\d+',n.get('bounds')))) for n in nodes() if n.get('text') == title),
+            key=lambda bounds: bounds[1],
+        )
+        width,_ = screen_size()
+        adb('shell','input','tap',str(width//4),str((top+bottom)//2));time.sleep(.5)
         find('Full screen'); assert_video_image(name+'-preview')
         # Paused position must survive every surface/layout transition exactly.
         tap_playback('Pause');scroll_top()
@@ -146,13 +158,19 @@ try:
         hide_native_controls()
         find('Exit full screen'); assert_video_image(name+'-rotated')
         assert abs(position()-before)<1000, 'Rotation reset playback'
-        adb('shell','input','keyevent','4');time.sleep(1)
-        find('Full screen') # Back exits fullscreen first, leaving Now Playing open.
+        find('Exit full screen',tap=True);find('Full screen')
         assert abs(position()-before)<1000, 'Fullscreen exit reset playback'
         adb('shell','settings','put','system','user_rotation','0');time.sleep(3)
         find('Full screen',tap=True);hide_native_controls();find('Exit full screen',tap=True);find('Full screen')
         tap_playback('Play');time.sleep(2)
         assert playback_state()[0]==3, 'Playback did not resume'
+        scroll_top()
+        find('Full screen',tap=True)
+        adb('shell','input','keyevent','4');time.sleep(1)
+        find('Play all')
+        assert not any(n.get('content-desc') in ('Full screen', 'Exit full screen') for n in nodes())
+        adb('shell','input','keyevent','4');time.sleep(1)
+        assert not any(n.get('package') == package for n in nodes()), 'Back from folder kept the app in front'
         results.append({'video':name,'dimensions':size,'pausedPositionMs':before,'fitZoomRotationBackResume':'PASS'})
     crash=adb('logcat','-d','-b','crash').decode()
     assert 'FATAL EXCEPTION' not in crash, crash
