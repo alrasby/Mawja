@@ -3,7 +3,7 @@
 import json, pathlib, re, shutil, struct, subprocess, sys, time, zlib, xml.etree.ElementTree as ET
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'runtime-report') / 'video'
 out.mkdir(parents=True, exist_ok=True)
-package = 'com.mawja.player'
+package = sys.argv[2] if len(sys.argv) > 2 else 'com.mawja.player'
 def adb(*args): return subprocess.check_output(['adb', *args], timeout=40)
 def nodes():
     adb('shell','rm','-f','/sdcard/mawja-video.xml')
@@ -23,7 +23,7 @@ def find(label, tap=False):
 def session(): return adb('shell','dumpsys','media_session').decode()
 def playback_state():
     s=session(); (out/'last-session.txt').write_text(s)
-    m=re.search(r'package=com\.mawja\.player\b.*?state=PlaybackState \{state=([A-Z]+\((\d+)\)|(\d+)), position=(\d+)',s,re.S)
+    m=re.search(rf'package={re.escape(package)}(?=\s).*?state=PlaybackState \{{state=([A-Z]+\((\d+)\)|(\d+)), position=(\d+)',s,re.S)
     assert m, 'Mawja MediaSession missing: '+s
     return int(m[2] or m[3]),int(m[4])
 def position():
@@ -116,7 +116,7 @@ try:
             time.sleep(1)
         assert uri, 'Video not indexed'
         adb('shell','am','force-stop',package)
-        adb('shell','am','start','-W','-n',package+'/.MainActivity','-a','android.intent.action.VIEW','-d',uri,'-t','video/mp4','--grant-read-uri-permission')
+        adb('shell','am','start','-W','-n',package+'/com.mawja.player.MainActivity','-a','android.intent.action.VIEW','-d',uri,'-t','video/mp4','--grant-read-uri-permission')
         time.sleep(4)
         find(filename.removesuffix('.mp4'),tap=True)
         find('Full screen'); assert_video_image(name+'-preview')
@@ -127,7 +127,16 @@ try:
         hide_native_controls()
         if any('Got it' in (n.get('text'), n.get('content-desc')) for n in nodes()):
             find('Got it',tap=True)
-        find('Exit full screen'); find('Zoom to fill (crops edges)')
+        zoom_button = find('Zoom to fill (crops edges)')
+        exit_button = find('Exit full screen')
+        width,height = struct.unpack('>II', screenshot(name+'-corner-controls')[16:24])
+        for button, edge in [(zoom_button, 'left'), (exit_button, 'right')]:
+            left,top,right,bottom = map(int,re.findall(r'\d+',button.get('bounds')))
+            assert 0 < right-left < width//4 and 0 <= top < bottom < height//4, button.attrib
+            assert right < width//4 if edge == 'left' else left > width*3//4, button.attrib
+        hide_native_controls()
+        screenshot(name+'-native-controls')
+        hide_native_controls()
         assert_video_image(name+'-fullscreen-fit')
         find('Zoom to fill (crops edges)',tap=True)
         find('Fit video'); assert_video_image(name+'-fullscreen-zoom')

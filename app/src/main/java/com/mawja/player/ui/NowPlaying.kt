@@ -3,6 +3,9 @@ package com.mawja.player.ui
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
+import android.view.View
+import android.widget.FrameLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,10 +78,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.graphics.Insets
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -456,7 +463,7 @@ private fun VideoPlayerSurface(
     renderPlayer: Player?,
     modifier: Modifier,
     zoom: Boolean = false,
-    controls: Boolean = false,
+    controllerInsets: Insets? = null,
 ) {
     AndroidView(
         modifier = modifier.background(Color.Black),
@@ -470,7 +477,23 @@ private fun VideoPlayerSurface(
             }
         },
         update = { view ->
-            view.useController = controls
+            view.useController = controllerInsets != null
+            if (controllerInsets != null) {
+                // Inset the controller without shrinking the video surface.
+                val controller = view.findViewById<View>(androidx.media3.ui.R.id.exo_controller)
+                val params = controller.layoutParams as FrameLayout.LayoutParams
+                if (params.leftMargin != controllerInsets.left ||
+                    params.topMargin != controllerInsets.top ||
+                    params.rightMargin != controllerInsets.right ||
+                    params.bottomMargin != controllerInsets.bottom
+                ) {
+                    params.setMargins(
+                        controllerInsets.left, controllerInsets.top,
+                        controllerInsets.right, controllerInsets.bottom,
+                    )
+                    controller.layoutParams = params
+                }
+            }
             view.resizeMode = if (zoom) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
             view.player = renderPlayer
         },
@@ -493,26 +516,45 @@ private fun FullscreenVideo(
         val view = LocalView.current
         DisposableEffect(view) {
             val window = (view.parent as DialogWindowProvider).window
+            window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
             val insets = WindowCompat.getInsetsController(window, view)
             insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             insets.hide(WindowInsetsCompat.Type.systemBars())
             onDispose { insets.show(WindowInsetsCompat.Type.systemBars()) }
         }
+        val safeInsets = WindowInsets.statusBarsIgnoringVisibility
+            .union(WindowInsets.navigationBarsIgnoringVisibility)
+            .union(WindowInsets.displayCutout)
+        val density = LocalDensity.current
+        val layoutDirection = LocalLayoutDirection.current
+        val controllerInsets = Insets.of(
+            safeInsets.getLeft(density, layoutDirection),
+            safeInsets.getTop(density),
+            safeInsets.getRight(density, layoutDirection),
+            safeInsets.getBottom(density),
+        )
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize(), zoom = zoom, controls = true)
-            Row(
-                Modifier.align(Alignment.TopEnd).fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout))
-                    .padding(12.dp)
-                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(24.dp)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onToggleZoom, modifier = Modifier.weight(1f, fill = false)) {
-                    Icon(Icons.Rounded.AspectRatio, contentDescription = null, tint = Color.White)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(if (zoom) R.string.video_fit else R.string.video_zoom), color = Color.White)
+            VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize(), zoom, controllerInsets)
+            Box(Modifier.fillMaxSize().windowInsetsPadding(safeInsets).padding(8.dp)) {
+                IconButton(
+                    onClick = onToggleZoom,
+                    modifier = Modifier.align(Alignment.TopStart)
+                        .background(
+                            if (zoom) Color.White.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.65f),
+                            CircleShape,
+                        ),
+                ) {
+                    Icon(
+                        Icons.Rounded.AspectRatio,
+                        stringResource(if (zoom) R.string.video_fit else R.string.video_zoom),
+                        tint = if (zoom) Color.Black else Color.White,
+                    )
                 }
-                IconButton(onClick = onClose) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .background(Color.Black.copy(alpha = 0.65f), CircleShape),
+                ) {
                     Icon(Icons.Rounded.FullscreenExit, stringResource(R.string.video_exit_fullscreen), tint = Color.White)
                 }
             }

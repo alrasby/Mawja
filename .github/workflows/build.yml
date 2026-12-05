@@ -125,6 +125,13 @@ jobs:
             grep -Fq 'Status: ok' trial-output/main-launch.txt
             adb shell am start -W -n com.mawja.player.trial/com.mawja.player.MainActivity | tee trial-output/trial-launch.txt
             grep -Fq 'Status: ok' trial-output/trial-launch.txt
+            python3 scripts/video-ui-smoke.py trial-verification com.mawja.player.trial
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Mawja-Trial-video-verification
+          path: trial-verification/
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: Mawja-Trial
