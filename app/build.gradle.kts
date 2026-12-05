@@ -57,6 +57,15 @@ android {
     }
 
     buildTypes {
+        create("trial") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".trial"
+            versionNameSuffix = "-trial"
+            isDebuggable = false
+            matchingFallbacks += "debug"
+            buildConfigField("String", "AUDIUS_API_KEY", "\"\"")
+            buildConfigField("String", "YOUTUBE_DATA_API_KEY", "\"\"")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
