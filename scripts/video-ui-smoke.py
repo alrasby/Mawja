@@ -10,14 +10,18 @@ def nodes():
     result=adb('shell', 'uiautomator', 'dump', '/sdcard/mawja-video.xml')
     assert b'ERROR' not in result, 'UI hierarchy did not become idle: '+result.decode(errors='replace')
     return list(ET.fromstring(adb('exec-out', 'cat', '/sdcard/mawja-video.xml')).iter('node'))
-def find(label, tap=False):
+def bounds(node):
+    return tuple(map(int, re.findall(r'\d+', node.get('bounds'))))
+def find(label, tap=False, bottommost=False):
     for _ in range(5):
-        for n in nodes():
-            if label in (n.get('text'), n.get('content-desc')):
-                if tap:
-                    a,b,c,d = map(int, re.findall(r'\d+', n.get('bounds')))
-                    adb('shell','input','tap',str((a+c)//2),str((b+d)//2));time.sleep(.5)
-                return n
+        matches = [n for n in nodes() if label in (n.get('text'), n.get('content-desc'))]
+        if matches:
+            node = max(matches, key=lambda n: bounds(n)[1]) if bottommost else matches[0]
+            if tap:
+                left,top,right,bottom = bounds(node)
+                adb('shell','input','tap',str((left+right)//2),str((top+bottom)//2))
+                time.sleep(.5)
+            return node
         time.sleep(.5)
     raise AssertionError('Missing video UI: '+label)
 def session(): return adb('shell','dumpsys','media_session').decode()
@@ -119,18 +123,11 @@ try:
         adb('shell','am','force-stop',package)
         adb('shell','am','start','-W','-n',package+'/com.mawja.player.MainActivity','-a','android.intent.action.VIEW','-d',uri,'-t','video/mp4','--grant-read-uri-permission')
         time.sleep(4)
-        find('Device',tap=True)
+        find('Device',tap=True,bottommost=True)
         find('Movies',tap=True)
         find('Play all')
         # Open the mini-player while retaining the open folder underneath.
-        title = filename.removesuffix('.mp4')
-        find(title)
-        _,top,_,bottom = max(
-            (tuple(map(int,re.findall(r'\d+',n.get('bounds')))) for n in nodes() if n.get('text') == title),
-            key=lambda bounds: bounds[1],
-        )
-        width,_ = screen_size()
-        adb('shell','input','tap',str(width//4),str((top+bottom)//2));time.sleep(.5)
+        find(filename.removesuffix('.mp4'),tap=True,bottommost=True)
         find('Full screen'); assert_video_image(name+'-preview')
         # Paused position must survive every surface/layout transition exactly.
         tap_playback('Pause');scroll_top()
