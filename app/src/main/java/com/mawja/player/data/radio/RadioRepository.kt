@@ -3,6 +3,7 @@ package com.mawja.player.data.radio
 import com.mawja.player.security.readTextLimited
 import android.content.Context
 import android.location.Geocoder
+import android.os.Build
 import androidx.annotation.StringRes
 import com.mawja.player.R
 import com.mawja.player.data.SourceType
@@ -14,6 +15,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -28,6 +31,7 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.util.Locale
+import kotlin.coroutines.resume
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /** What the chips on the radio screen select. */
@@ -127,6 +131,10 @@ class RadioRepository(private val context: Context, private val client: OkHttpCl
         }
     }
 
+    private val countryBoundaries by lazy {
+        context.assets.open("radio/country-boundaries.gz").use(::RadioCountryBoundaries)
+    }
+
     private val unavailableStreams by lazy {
         context.assets.open("radio/unavailable-streams.json").bufferedReader().use {
             json.decodeFromString(ListSerializer(String.serializer()), it.readText()).toSet()
@@ -203,16 +211,18 @@ class RadioRepository(private val context: Context, private val client: OkHttpCl
     }
 
     suspend fun countries(): List<RadioCountry> = withContext(Dispatchers.IO) {
-        for (base in servers.take(2)) {
+        for (base in servers) {
             runCatching {
                 val response = request(base, "/json/countries", mapOf("order" to "name", "reverse" to "false", "limit" to "300"))
                 json.decodeFromString(ListSerializer(RadioCountry.serializer()), response)
-                    .filter { it.name.isNotBlank() && it.iso_3166_1.isNotBlank() && it.stationcount > 0 }
+                    .filter { it.name.isNotBlank() && it.iso_3166_1 in radioCountryCodes && it.stationcount > 0 }
+            }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { directory ->
+                val curated = reviewed.map { it.countryCode } + "OM"
+                return@withContext (directory + curated.map { RadioCountry(iso_3166_1 = it) })
                     .distinctBy { it.iso_3166_1 }
-                    .sortedBy { it.name.trim().lowercase() }
-            }.getOrNull()?.let { return@withContext it }
+            }
         }
-        emptyList()
+        radioCountryCodes.map { RadioCountry(iso_3166_1 = it) }
     }
 
     suspend fun countClick(track: Track) {
@@ -272,13 +282,41 @@ class RadioRepository(private val context: Context, private val client: OkHttpCl
             .toList()
     }
 
+    suspend fun countryCodeFor(latitude: Double, longitude: Double): String? {
+        val offline = withContext(Dispatchers.IO) {
+            runCatching { countryBoundaries.countryAt(latitude, longitude) }.getOrNull()
+        }
+        return offline?.takeIf { it in radioCountryCodes } ?: geocodeCountry(latitude, longitude)
+    }
+
     @Suppress("DEPRECATION")
-    suspend fun countryCodeFor(latitude: Double, longitude: Double): String? = withContext(Dispatchers.IO) {
-        if (!Geocoder.isPresent()) return@withContext null
-        runCatching {
-            Geocoder(context, Locale.getDefault()).getFromLocation(latitude, longitude, 1)
-                ?.firstOrNull()?.countryCode?.uppercase(Locale.ROOT)?.takeIf { it.length == 2 }
-        }.getOrNull()
+    private suspend fun geocodeCountry(latitude: Double, longitude: Double): String? = withTimeoutOrNull(4_000L) {
+        if (!Geocoder.isPresent()) return@withTimeoutOrNull null
+        val geocoder = Geocoder(context)
+        val code = try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                suspendCancellableCoroutine { continuation ->
+                    geocoder.getFromLocation(latitude, longitude, 1, object : Geocoder.GeocodeListener {
+                        override fun onGeocode(addresses: MutableList<android.location.Address>) {
+                            if (continuation.isActive) continuation.resume(addresses.firstOrNull()?.countryCode)
+                        }
+
+                        override fun onError(errorMessage: String?) {
+                            if (continuation.isActive) continuation.resume(null)
+                        }
+                    })
+                }
+            } else {
+                runInterruptible(Dispatchers.IO) {
+                    geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()?.countryCode
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        code?.uppercase(Locale.ROOT)?.takeIf { it in radioCountryCodes }
     }
 
     private suspend fun fetchGeneric(f: RadioFilter): List<Track> = coroutineScope {
@@ -455,9 +493,11 @@ class RadioRepository(private val context: Context, private val client: OkHttpCl
 
     private fun fetch(params: Map<String, String>): List<RadioStation> {
         var last: IOException? = null
-        for (base in servers.take(2)) {
+        var reachedDirectory = false
+        for (base in servers) {
             try {
                 val result = json.decodeFromString(stationList, request(base, "/json/stations/search", params))
+                reachedDirectory = true
                 if (result.isNotEmpty()) return result
             } catch (e: IOException) {
                 last = e
@@ -465,13 +505,13 @@ class RadioRepository(private val context: Context, private val client: OkHttpCl
                 last = IOException(e.message ?: "Invalid radio response", e)
             }
         }
-        if (last != null) throw last
+        if (!reachedDirectory && last != null) throw last
         return emptyList()
     }
 
     private fun fetchRaw(path: String, params: Map<String, String>): String {
         var last: IOException? = null
-        for (base in servers.take(2)) {
+        for (base in servers) {
             try { return request(base, path, params) } catch (e: IOException) { last = e }
         }
         throw last ?: IOException("No radio server reachable")
@@ -545,3 +585,5 @@ internal fun isPlayableRadioUrl(value: String): Boolean {
     return url.isHttps || listOf("internet-radio.com", "sharp-stream.com", "mosaiquefm.net")
         .any { url.host == it || url.host.endsWith(".$it") }
 }
+
+internal val radioCountryCodes: Set<String> = Locale.getISOCountries().toSet()

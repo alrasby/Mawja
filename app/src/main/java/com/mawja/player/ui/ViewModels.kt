@@ -46,14 +46,16 @@ class VmFactory(private val container: AppContainer) : ViewModelProvider.Factory
 class RadioVm(private val c: AppContainer) : ViewModel() {
     val filter = MutableStateFlow(RadioFilters.local)
     val state = MutableStateFlow(ListState())
-    val worldCountries = MutableStateFlow<List<RadioCountry>>(emptyList())
+    val worldCountries = MutableStateFlow(com.mawja.player.data.radio.radioCountryCodes.map { RadioCountry(iso_3166_1 = it) })
     val languages = MutableStateFlow<List<com.mawja.player.data.radio.RadioRepository.RadioLanguage>>(emptyList())
     val country = MutableStateFlow<String?>(null)
     val language = MutableStateFlow<String?>(null)
-    val locationCountry = MutableStateFlow(c.preferences.lastCountryCode())
-    private var localLocation = c.preferences.lastLocation()
+    val locationCountry = MutableStateFlow<String?>(null)
+    val localCountry = MutableStateFlow(
+        c.preferences.radioOption("local_country").takeIf { it in com.mawja.player.data.radio.radioCountryCodes }
+    )
+    private var localLocation: Pair<Double, Double>? = null
     private var job: Job? = null
-    private var locationJob: Job? = null
 
     init {
         restoreSelection()
@@ -94,27 +96,29 @@ class RadioVm(private val c: AppContainer) : ViewModel() {
         c.preferences.setRadioOption("language_${filter.value.id}", canonical.orEmpty())
         load()
     }
-    fun setLocalLocation(latitude: Double, longitude: Double) {
-        locationJob?.cancel()
-        locationJob = viewModelScope.launch {
-            val resolved = c.radio.countryCodeFor(latitude, longitude) ?: return@launch
-            localLocation = latitude to longitude
-            locationCountry.value = resolved
-            c.preferences.saveLastLocation(latitude, longitude, resolved)
-            if (filter.value.id == RadioFilters.local.id && country.value == null) load()
-        }
+    fun selectLocalCountry(value: String?) {
+        localCountry.value = value
+        c.preferences.setRadioOption("local_country", value.orEmpty())
+        load()
+    }
+
+    suspend fun setLocalLocation(location: android.location.Location?) {
+        val resolved = location?.let { c.radio.countryCodeFor(it.latitude, it.longitude) }
+        localLocation = if (location != null && resolved != null) location.latitude to location.longitude else null
+        locationCountry.value = resolved
+        if (filter.value.id == RadioFilters.local.id && localCountry.value == null) load()
     }
 
     fun load() {
         job?.cancel()
         val f = filter.value
-        val chosenCountry = com.mawja.player.data.radio.radioBrowseCountry(f.id == RadioFilters.local.id, country.value, locationCountry.value)
+        val chosenCountry = com.mawja.player.data.radio.radioBrowseCountry(f.id == RadioFilters.local.id, country.value, localCountry.value ?: locationCountry.value)
         if (f.id == RadioFilters.local.id && chosenCountry == null) {
             state.value = ListState()
             return
         }
         val chosenLanguage = language.value.takeUnless { f.id == RadioFilters.local.id }
-        val coordinates = localLocation?.takeIf { f.id == RadioFilters.local.id }
+        val coordinates = localLocation?.takeIf { f.id == RadioFilters.local.id && localCountry.value == null }
         job = viewModelScope.launch {
             state.value = ListState(loading = true)
             state.value = try {

@@ -3,6 +3,7 @@
 import pathlib
 import re
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
@@ -35,6 +36,25 @@ def snapshot(name):
 def back():
     adb("shell", "input", "keyevent", "4")
     time.sleep(.5)
+
+if "--radio-only" in sys.argv:
+    adb("shell", "am", "force-stop", "com.mawja.player")
+    adb("shell", "am", "start", "-W", "-n", "com.mawja.player/.MainActivity")
+    find("Radio", tap=True)
+    find("Local", tap=True)
+    find("Use my location")
+    find("Choose country", tap=True)
+    find("Search", tap=True)
+    adb("shell", "input", "text", "Oman")
+    find("🇴🇲 Oman", tap=True)
+    find("Oman")
+    snapshot("local-manual-oman")
+    find("World", tap=True)
+    find("All countries", tap=True)
+    find("Choose a country to browse its radio stations.")
+    snapshot("world-country-picker")
+    print("RADIO_UI manual country selection without location permission: PASS")
+    sys.exit(0)
 
 try:
     adb("shell", "am", "force-stop", "com.mawja.player")
@@ -115,13 +135,13 @@ try:
     find("Radio", tap=True)
     find("Local", tap=True)
     find("Use my location")
-    assert not any(node.get("text") == "All countries" for node in nodes()), "Local unexpectedly contains a country picker"
-    snapshot("radio-local-location-only")
+    find("Choose country")
+    snapshot("radio-local-options")
     find("World", tap=True)
     find("All countries", tap=True)
     snapshot("radio-world-country-dialog-dark")
     find("Close", tap=True)
-    (OUT / "ui-smoke.txt").write_text("PASS: four settings pages, dark appearance/language dialog, back navigation, rotation restoration, discovery/RSS, location-only Local and World country picker. No subscribed episode playback tested.\n")
+    (OUT / "ui-smoke.txt").write_text("PASS: four settings pages, dark appearance/language dialog, back navigation, rotation restoration, discovery/RSS, Local location and country options and World country picker. No subscribed episode playback tested.\n")
 finally:
     (OUT / "ui-crash-logcat.txt").write_bytes(adb("logcat", "-d", "-b", "crash"))
     (OUT / "ui-logcat.txt").write_bytes(adb("logcat", "-d"))

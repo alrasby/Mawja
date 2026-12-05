@@ -1,11 +1,7 @@
 package com.mawja.player.ui.screens
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
-import android.location.LocationManager
-import android.os.Build
-import android.os.CancellationSignal
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -34,11 +30,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mawja.player.R
 import com.mawja.player.data.radio.RadioFilters
+import com.mawja.player.data.radio.readRadioLocation
 import com.mawja.player.ui.*
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
-import kotlin.coroutines.resume
 
 @Composable
 fun RadioScreen() {
@@ -53,19 +47,31 @@ fun RadioScreen() {
     val country by vm.country.collectAsStateWithLifecycle()
     val language by vm.language.collectAsStateWithLifecycle()
     val locationCountry by vm.locationCountry.collectAsStateWithLifecycle()
+    val manualCountry by vm.localCountry.collectAsStateWithLifecycle()
+    val localCountry = manualCountry ?: locationCountry
     val displayMode by container.preferences.fileDisplayMode.collectAsStateWithLifecycle()
     val permissions = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
     fun hasLocation() = permissions.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
     var granted by remember { mutableStateOf(hasLocation()) }
     var locationRequest by remember { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf<String?>(null) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = hasLocation() }
+    var locating by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        granted = hasLocation()
+        locationRequest++
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         granted = hasLocation()
         locationRequest++
     }
-    LaunchedEffect(granted, locationRequest, isLocal) {
-        if (granted && isLocal) readRadioLocation(context)?.let { vm.setLocalLocation(it.latitude, it.longitude) }
+    LaunchedEffect(granted, locationRequest, isLocal, manualCountry) {
+        if (!isLocal || manualCountry != null) return@LaunchedEffect
+        locating = granted
+        try {
+            vm.setLocalLocation(if (granted) readRadioLocation(context) else null)
+        } finally {
+            locating = false
+        }
     }
     val locale = context.resources.configuration.locales[0]
     val countryCollator = remember(locale) { java.text.Collator.getInstance(locale) }
@@ -74,9 +80,7 @@ fun RadioScreen() {
             Locale("", item.iso_3166_1).getDisplayCountry(locale).ifBlank { item.name })
     }.sortedWith { first, second -> countryCollator.compare(first.second.substringAfter(' '), second.second.substringAfter(' ')) }
     val allCountries = stringResource(R.string.radio_all_countries)
-    val countryLabel = countryOptions.firstOrNull { it.first == country }?.second
-        ?: if (isLocal && locationCountry != null) Locale("", locationCountry!!).getDisplayCountry(locale)
-        else allCountries
+    val countryLabel = countryOptions.firstOrNull { it.first == country }?.second ?: allCountries
 
     Column(Modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,12 +93,13 @@ fun RadioScreen() {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = {
+                    vm.selectLocalCountry(null)
                     if (granted) locationRequest++ else launcher.launch(permissions)
-                }) { Text(stringResource(R.string.radio_use_location)) }
-                if (granted && locationCountry != null) Text(
-                    Locale("", locationCountry!!).getDisplayCountry(locale),
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.radio_use_location)) }
+                OutlinedButton(onClick = { picker = "local" }, modifier = Modifier.weight(1f)) {
+                    Text(localCountry?.let { Locale("", it).getDisplayCountry(locale) }
+                        ?: stringResource(R.string.radio_choose_country_short), maxLines = 2)
+                }
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -105,7 +110,8 @@ fun RadioScreen() {
             }
         }
         when {
-            isLocal && (!granted || locationCountry == null) ->
+            isLocal && locating && localCountry == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            isLocal && (localCountry == null || (!granted && manualCountry == null)) ->
                 MessageState(stringResource(R.string.radio_choose_location))
             else -> RadioCardGrid(
                 state = state, emptyText = stringResource(R.string.empty_stations), onRetry = vm::load,
@@ -113,16 +119,29 @@ fun RadioScreen() {
             )
         }
     }
-    if (picker != null && !isLocal) {
-        val isCountryPicker = picker == "country"
+    if (picker != null) {
+        val isLocalPicker = picker == "local"
+        val isCountryPicker = picker == "country" || isLocalPicker
         val choices = if (isCountryPicker) countryOptions else radioLanguageOptions(languages.map { it.name }, locale)
         RadioOptionDialog(
             title = stringResource(if (isCountryPicker) R.string.choose_world_country else R.string.radio_language),
-            allLabel = if (isCountryPicker) allCountries else stringResource(R.string.radio_all_languages),
+            allLabel = when {
+                isLocalPicker -> stringResource(R.string.radio_use_location)
+                isCountryPicker -> allCountries
+                else -> stringResource(R.string.radio_all_languages)
+            },
             choices = choices,
-            selected = if (isCountryPicker) country else language,
+            selected = when {
+                isLocalPicker -> manualCountry
+                isCountryPicker -> country
+                else -> language
+            },
             onSelect = { value ->
-                if (isCountryPicker) vm.selectCountry(value) else vm.selectLanguage(value)
+                when {
+                    isLocalPicker -> vm.selectLocalCountry(value)
+                    isCountryPicker -> vm.selectCountry(value)
+                    else -> vm.selectLanguage(value)
+                }
                 picker = null
             },
             onDismiss = { picker = null },
@@ -174,27 +193,6 @@ private fun RadioOptionRow(label: String, selected: Boolean, onClick: () -> Unit
         }
     }
 }
-
-private suspend fun readRadioLocation(context: Context): android.location.Location? {
-    val manager = context.getSystemService(LocationManager::class.java) ?: return null
-    val known = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-        .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
-        .filter { System.currentTimeMillis() - it.time in 0L..21_600_000L }.maxByOrNull { it.time }
-    if (known != null) return known
-    if (Build.VERSION.SDK_INT < 30) return null
-    return withTimeoutOrNull(5_000L) {
-        suspendCancellableCoroutine { continuation ->
-            val signal = CancellationSignal()
-            continuation.invokeOnCancellation { signal.cancel() }
-            runCatching {
-                manager.getCurrentLocation(LocationManager.NETWORK_PROVIDER, signal, context.mainExecutor) {
-                    if (continuation.isActive) continuation.resume(it)
-                }
-            }.onFailure { if (continuation.isActive) continuation.resume(null) }
-        }
-    }
-}
-
 
 private fun countryFlag(code: String): String =
     if (code.length == 2 && code.all { it.uppercaseChar() in 'A'..'Z' }) {
