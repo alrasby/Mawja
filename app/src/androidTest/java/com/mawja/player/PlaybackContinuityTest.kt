@@ -57,11 +57,13 @@ class PlaybackContinuityTest {
                 browser.getMediaItemAt(0).mediaId == second.mediaId &&
                     browser.currentMediaItemIndex == 1 && browser.currentPosition == 62_000L
             }
-            onMain { browser.removeMediaItem(0); browser.seekTo(0) }
-            await { browser.currentMediaItemIndex == 0 && browser.currentPosition == 0L }
+            onMain { browser.removeMediaItem(0) }
+            await { browser.mediaItemCount == 1 && browser.currentMediaItemIndex == 0 &&
+                browser.playbackState == Player.STATE_READY }
+            onMain { browser.seekTo(0L) }
             // Wait for the service checkpoint as the controller mirrors seek requests immediately.
             val positions = context.getSharedPreferences("media_resume", Context.MODE_PRIVATE)
-            await { browser.playbackState == Player.STATE_READY && !positions.contains(first.mediaId) }
+            await { browser.currentPosition == 0L && !positions.contains(first.mediaId) }
             onMain { browser.clearMediaItems() }
             await { browser.mediaItemCount == 0 }
             onMain { browser.setMediaItem(first); browser.prepare() }

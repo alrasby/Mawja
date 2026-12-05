@@ -207,7 +207,14 @@ class PlaybackService : MediaLibraryService() {
                 reason: Int,
             ) {
                 val key = resumeKey(oldPosition.mediaItem) ?: return
-                if (key == lastResumeItem && key != resumeKey(newPosition.mediaItem)) {
+                val newKey = resumeKey(newPosition.mediaItem)
+                if (key == newKey && reason == Player.DISCONTINUITY_REASON_SEEK &&
+                    newPosition.positionMs < 5_000L && resumePositions.contains(key)
+                ) {
+                    // A seek can arrive while the renderer is preparing again and duration is unset.
+                    resumePositions.edit().remove(key).apply()
+                }
+                if (key == lastResumeItem && key != newKey) {
                     val position = if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) lastResumeDuration else oldPosition.positionMs
                     rememberPosition(key, position, lastResumeDuration)
                 }
