@@ -38,6 +38,7 @@ class LocalMusicRepository(private val context: Context) {
             add(MediaStore.MediaColumns.TITLE)
             add(MediaStore.MediaColumns.DISPLAY_NAME)
             add(MediaStore.MediaColumns.DURATION)
+            add(MediaStore.MediaColumns.DATE_ADDED)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.MediaColumns.RELATIVE_PATH)
             else add(MediaStore.MediaColumns.DATA)
             if (!video) {
@@ -53,6 +54,7 @@ class LocalMusicRepository(private val context: Context) {
             if (idCol < 0) return
             val titleCol = cursor.getColumnIndex(MediaStore.MediaColumns.TITLE)
             val displayNameCol = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+            val dateAddedCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
             val durationCol = cursor.getColumnIndex(MediaStore.MediaColumns.DURATION)
             val relativePathCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
@@ -87,6 +89,7 @@ class LocalMusicRepository(private val context: Context) {
                     streamUrl = uri,
                     durationMs = cursor.longOrZero(durationCol),
                     isVideo = video,
+                    dateAdded = cursor.longOrZero(dateAddedCol),
                 )
             }
         }

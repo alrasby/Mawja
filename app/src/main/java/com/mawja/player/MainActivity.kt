@@ -2,7 +2,6 @@ package com.mawja.player
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -17,14 +16,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.mawja.player.data.PreferencesStore
+import com.mawja.player.data.localizedContext
+import com.mawja.player.data.migrateAppLanguage
 import com.mawja.player.data.SourceType
 import com.mawja.player.data.Track
 import com.mawja.player.ui.LocalContainer
 import com.mawja.player.ui.MawjaRoot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private var incomingMediaUri by mutableStateOf<Uri?>(null)
@@ -35,6 +34,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        migrateAppLanguage(this)
         incomingMediaUri = if (savedInstanceState == null) mediaUriFromIntent(intent) else null
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -64,7 +64,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as MawjaApp).container.player.setUiVisible(true)
+        val container = (application as MawjaApp).container
+        container.preferences.refreshLanguage()
+        container.player.setUiVisible(true)
     }
 
     override fun onStop() {
@@ -104,16 +106,4 @@ class MainActivity : ComponentActivity() {
             isVideo = isVideo,
         )
     }
-}
-
-private fun localizedContext(base: Context): Context {
-    val language = base.getSharedPreferences(PreferencesStore.PREFS_NAME, Context.MODE_PRIVATE)
-        .getString(PreferencesStore.KEY_LANGUAGE, "en")
-        .orEmpty()
-        .ifBlank { "en" }
-    val locale = Locale.forLanguageTag(language)
-    val configuration = Configuration(base.resources.configuration)
-    configuration.setLocale(locale)
-    configuration.setLayoutDirection(locale)
-    return base.createConfigurationContext(configuration)
 }

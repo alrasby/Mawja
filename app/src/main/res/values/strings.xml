@@ -158,4 +158,12 @@
     <string name="video_exit_fullscreen">Exit full screen</string>
     <string name="video_fit">Fit video</string>
     <string name="video_zoom">Zoom to fill (crops edges)</string>
+    <string name="language_system">System default</string>
+    <string name="sort_by_name">Sort by name</string>
+    <string name="sort_date_added">Sort by date added</string>
+    <string name="playback_queue">Playback queue</string>
+    <string name="playback_start_over">Start over</string>
+    <string name="queue_move_up">Move %1$s up</string>
+    <string name="queue_move_down">Move %1$s down</string>
+    <string name="queue_remove">Remove %1$s from queue</string>
 </resources>

@@ -45,6 +45,7 @@ data class Track(
     val artist: String = "",
     val folder: String = "",
     val isVideo: Boolean = false,
+    val dateAdded: Long = 0L,
 ) {
     /** YouTube starts as a watch URL and is resolved to a signed audio URL immediately before playback. */
     val playbackUri: String?

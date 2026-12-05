@@ -37,6 +37,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
+import com.mawja.player.data.localizedContext
+import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
@@ -54,6 +56,7 @@ import com.mawja.player.data.youtube.YouTubeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -99,6 +102,36 @@ class PlaybackService : MediaLibraryService() {
     private val rewindCommand = SessionCommand("com.mawja.player.REWIND_LOCAL", Bundle.EMPTY)
     private val forwardCommand = SessionCommand("com.mawja.player.FORWARD_LOCAL", Bundle.EMPTY)
     private var showLocalSeekButtons = false
+    private val resumePositions by lazy { getSharedPreferences("media_resume", MODE_PRIVATE) }
+    private var lastResumeItem: String? = null
+    private var lastResumeDuration = 0L
+
+    private fun rememberPosition(key: String, position: Long, duration: Long) {
+        if (duration < MIN_RESUME_DURATION_MS) return
+        if (position < 5_000L || duration - position <= 15_000L) {
+            if (resumePositions.contains(key)) resumePositions.edit().remove(key).apply()
+        } else if (resumePositions.getLong(key, 0L) != position) {
+            resumePositions.edit().putLong(key, position).apply()
+        }
+    }
+
+    private fun resumeKey(item: MediaItem?): String? {
+        val id = item?.mediaId ?: return null
+        val uri = item.localConfiguration?.uri ?: return null
+        return id.takeIf {
+            (it.startsWith("local:") || it.startsWith("external:")) &&
+                (uri.scheme == "content" || uri.scheme == "file")
+        }
+    }
+
+    private fun checkpoint(player: Player) {
+        val key = resumeKey(player.currentMediaItem) ?: return
+        if (!player.isCurrentMediaItemSeekable) return
+        rememberPosition(key, player.currentPosition, player.duration)
+    }
+
+    private fun carString(id: Int): String = localizedContext(this).getString(id)
+
     private val appContainer: AppContainer
         get() = (application as MawjaApp).container
 
@@ -154,8 +187,40 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(if (saver) C.WAKE_MODE_NONE else C.WAKE_MODE_LOCAL)
             .build()
 
+        var resumeJob: Job? = null
         player.addListener(object : Player.Listener {
+            private fun updateResumeTimer() {
+                resumeJob?.cancel()
+                if (!player.isPlaying || resumeKey(player.currentMediaItem) == null) return
+                resumeJob = autoScope.launch(Dispatchers.Main.immediate) {
+                    while (true) {
+                        delay(15_000L)
+                        checkpoint(player)
+                    }
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) = updateResumeTimer()
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                val key = resumeKey(oldPosition.mediaItem) ?: return
+                if (key == lastResumeItem && key != resumeKey(newPosition.mediaItem)) {
+                    val position = if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) lastResumeDuration else oldPosition.positionMs
+                    rememberPosition(key, position, lastResumeDuration)
+                }
+            }
+
             override fun onEvents(player: Player, events: Player.Events) {
+                lastResumeItem = resumeKey(player.currentMediaItem)
+                lastResumeDuration = player.duration
+                if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) ||
+                    events.contains(Player.EVENT_POSITION_DISCONTINUITY) ||
+                    events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)
+                ) checkpoint(player)
                 val seekable = canSeekLocal(player)
                 if (seekable == showLocalSeekButtons) return
                 showLocalSeekButtons = seekable
@@ -163,6 +228,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                updateResumeTimer()
                 applyWakeMode(player, preferences.batterySaver.value)
                 if (item?.mediaId != retriedYoutubeId) retriedYoutubeId = null
             }
@@ -314,11 +380,11 @@ class PlaybackService : MediaLibraryService() {
 
     private fun localSeekButtons(): List<CommandButton> = listOf(
         CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
-            .setDisplayName(getString(R.string.auto_rewind))
+            .setDisplayName(carString(R.string.auto_rewind))
             .setSessionCommand(rewindCommand)
             .build(),
         CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
-            .setDisplayName(getString(R.string.auto_forward))
+            .setDisplayName(carString(R.string.auto_forward))
             .setSessionCommand(forwardCommand)
             .build(),
     )
@@ -426,6 +492,31 @@ class PlaybackService : MediaLibraryService() {
             LibraryResult.ofItemList(pageItems(tracks.map(::playableItem), page, pageSize), params)
         }
 
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = Futures.transform(
+            onAddMediaItems(mediaSession, controller, mediaItems),
+            { playable ->
+                val requestedIndex = startIndex.coerceAtLeast(0)
+                val targetId = mediaItems.getOrNull(requestedIndex)?.mediaId
+                val resolvedIndex = playable.indexOfFirst { it.mediaId == targetId }
+                val key = resumeKey(playable.getOrNull(resolvedIndex))
+                val saved = if (key != null && startPositionMs <= 0L) {
+                    resumePositions.getLong(key, 0L)
+                } else 0L
+                MediaSession.MediaItemsWithStartPosition(
+                    playable,
+                    if (resolvedIndex >= 0 && (startIndex != C.INDEX_UNSET || saved > 0L)) resolvedIndex else C.INDEX_UNSET,
+                    if (saved > 0L) saved else startPositionMs,
+                )
+            },
+            MoreExecutors.directExecutor(),
+        )
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -445,11 +536,11 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun libraryChildren(parentId: String): List<MediaItem> = when {
         parentId == ROOT -> listOf(
-            browseItem(RADIO, "Radio", MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS),
-            browseItem(ONLINE, "Online", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-            browseItem("podcasts", getString(R.string.podcasts), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-            browseItem(DEVICE, "Device", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-            browseItem(LIBRARY, "Library", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
+            browseItem(RADIO, carString(R.string.tab_radio), MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS),
+            browseItem(ONLINE, carString(R.string.settings_online_sources), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+            browseItem("podcasts", carString(R.string.podcasts), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+            browseItem(DEVICE, carString(R.string.tab_device), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+            browseItem(LIBRARY, carString(R.string.tab_library), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
         )
         parentId == "podcasts" -> {
             appContainer.podcasts.restore()
@@ -474,8 +565,8 @@ class PlaybackService : MediaLibraryService() {
             browseItem(ONLINE_YOUTUBE, "YouTube", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
         )
         parentId == DEVICE -> listOf(
-            browseItem(DEVICE_AUDIO, "Music", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
-            browseItem(DEVICE_VIDEO, getString(R.string.auto_video_audio), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+            browseItem(DEVICE_AUDIO, carString(R.string.music), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
+            browseItem(DEVICE_VIDEO, carString(R.string.auto_video_audio), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
         )
         parentId == DEVICE_AUDIO -> deviceCategoryItems(video = false)
         parentId == DEVICE_VIDEO -> deviceCategoryItems(video = true)
@@ -489,10 +580,10 @@ class PlaybackService : MediaLibraryService() {
         }
         parentId.startsWith("radio-languages:") -> CarRadioBrowse.route(parentId)?.let { route ->
             listOf(browseItem(CarRadioBrowse.choiceId(route.filter, route.country, null),
-                getString(R.string.radio_all_languages), MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)) +
+                carString(R.string.radio_all_languages), MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)) +
                 com.mawja.player.data.radio.radioLanguages.map { language ->
                     browseItem(CarRadioBrowse.choiceId(route.filter, route.country, language.name),
-                        com.mawja.player.data.radio.radioLanguageLabel(language.name, resources.configuration.locales[0]),
+                        com.mawja.player.data.radio.radioLanguageLabel(language.name, localizedContext(this).resources.configuration.locales[0]),
                         MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
                 }
         }.orEmpty()
@@ -503,7 +594,7 @@ class PlaybackService : MediaLibraryService() {
             browseItem("world:${it.iso_3166_1}", "${it.name} (${it.stationcount})", MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
         }
         parentId.startsWith("radio:") -> CarRadioBrowse.category(parentId)?.let { filter ->
-            val (country, _) = CarRadioBrowse.selection(filter, appContainer.preferences.language.value, appContainer.preferences::radioOption)
+            val (country, _) = CarRadioBrowse.selection(filter, localizedContext(this).resources.configuration.locales[0].language, appContainer.preferences::radioOption)
             listOf(radioLanguageItem(filter, country)) + carRadioStations(filter).map(::playableItem)
         }.orEmpty()
         parentId == ONLINE_AUDIO -> appContainer.audius.trending().map(::playableItem)
@@ -522,20 +613,20 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun radioLanguageItem(filter: RadioFilter, country: String?) = browseItem(
-        CarRadioBrowse.languagesId(filter, country), getString(R.string.radio_language),
+        CarRadioBrowse.languagesId(filter, country), carString(R.string.radio_language),
         MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS,
     )
 
     private fun radioCategoryItem(filter: RadioFilter): MediaItem = browseItem(
         CarRadioBrowse.id(filter),
-        getString(requireNotNull(filter.labelRes)),
+        carString(requireNotNull(filter.labelRes)),
         if (filter.id == RadioFilters.news.id) MediaMetadata.MEDIA_TYPE_FOLDER_NEWS
         else MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS,
     )
 
     private suspend fun carRadioStations(filter: RadioFilter, countryOverride: String? = null): List<Track> {
         val preferences = appContainer.preferences
-        val (country, language) = CarRadioBrowse.selection(filter, preferences.language.value, preferences::radioOption)
+        val (country, language) = CarRadioBrowse.selection(filter, localizedContext(this).resources.configuration.locales[0].language, preferences::radioOption)
         return appContainer.radio.stations(filter, countryCode = countryOverride ?: country, language = language)
     }
 
@@ -567,9 +658,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun deviceCategoryItems(video: Boolean): List<MediaItem> = listOf(
-        browseItem(deviceGroupPrefix(video, "folder"), "Folders", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-        browseItem(deviceGroupPrefix(video, "album"), "Albums", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
-        browseItem(deviceGroupPrefix(video, "artist"), "Artists", MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
+        browseItem(deviceGroupPrefix(video, "folder"), carString(R.string.folders), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
+        browseItem(deviceGroupPrefix(video, "album"), carString(R.string.albums), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
+        browseItem(deviceGroupPrefix(video, "artist"), carString(R.string.artists), MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
     )
 
     private suspend fun deviceGroupTracks(parentId: String, video: Boolean): List<MediaItem> {
@@ -630,7 +721,7 @@ class PlaybackService : MediaLibraryService() {
     private fun playableItem(original: Track): MediaItem {
         val audio = original.forCarAudio()
         val track = if (original.isVideo && original.source == SourceType.LOCAL) {
-            audio.copy(subtitle = getString(R.string.auto_video_audio))
+            audio.copy(subtitle = carString(R.string.auto_video_audio))
         } else audio
         autoTracks[track.id] = track
         return runCatching {
@@ -671,25 +762,25 @@ class PlaybackService : MediaLibraryService() {
 
     private fun staticItem(id: String): MediaItem? = when (id) {
         ROOT -> browseItem(ROOT, "Mawja", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-        RADIO -> browseItem(RADIO, "Radio", MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+        RADIO -> browseItem(RADIO, carString(R.string.tab_radio), MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
         RADIO_LOCAL -> radioCategoryItem(RadioFilters.local)
         RADIO_WORLD -> radioCategoryItem(RadioFilters.world)
         RADIO_NEWS -> radioCategoryItem(RadioFilters.news)
-        ONLINE -> browseItem(ONLINE, "Online", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        ONLINE -> browseItem(ONLINE, carString(R.string.settings_online_sources), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
         ONLINE_AUDIO -> browseItem(ONLINE_AUDIO, "Audius", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
         ONLINE_YOUTUBE -> browseItem(ONLINE_YOUTUBE, "YouTube", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-        DEVICE -> browseItem(DEVICE, "Device", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
-        DEVICE_AUDIO -> browseItem(DEVICE_AUDIO, "Music", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
-        DEVICE_VIDEO -> browseItem(DEVICE_VIDEO, getString(R.string.auto_video_audio), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-        LIBRARY -> browseItem(LIBRARY, "Library", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
+        DEVICE -> browseItem(DEVICE, carString(R.string.tab_device), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
+        DEVICE_AUDIO -> browseItem(DEVICE_AUDIO, carString(R.string.music), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
+        DEVICE_VIDEO -> browseItem(DEVICE_VIDEO, carString(R.string.auto_video_audio), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        LIBRARY -> browseItem(LIBRARY, carString(R.string.tab_library), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
         else -> null
     }
 
     private fun dynamicBrowseItem(id: String): MediaItem? {
         CarRadioBrowse.category(id)?.let { return radioCategoryItem(it).buildUpon().setMediaId(id).build() }
         CarRadioBrowse.route(id)?.let { route ->
-            val title = if (id.startsWith("radio-languages:")) getString(R.string.radio_language)
-                else route.language?.let { com.mawja.player.data.radio.radioLanguageLabel(it, resources.configuration.locales[0]) } ?: getString(R.string.radio_all_languages)
+            val title = if (id.startsWith("radio-languages:")) carString(R.string.radio_language)
+                else route.language?.let { com.mawja.player.data.radio.radioLanguageLabel(it, localizedContext(this).resources.configuration.locales[0]) } ?: carString(R.string.radio_all_languages)
             return browseItem(id, title, MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
         }
         if (id.startsWith("podcast-feed:")) {
@@ -767,6 +858,7 @@ class PlaybackService : MediaLibraryService() {
             finally { effectScope.cancel(); effectDispatcher.close() }
         }
         session?.run {
+            checkpoint(player)
             player.release()
             release()
         }
@@ -800,3 +892,5 @@ class PlaybackService : MediaLibraryService() {
         private const val DEVICE_VIDEO_GROUP = "device:video:group:"
     }
 }
+
+internal const val MIN_RESUME_DURATION_MS = 5 * 60_000L

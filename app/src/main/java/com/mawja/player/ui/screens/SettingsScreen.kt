@@ -124,6 +124,7 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
     val diagnosticScope = rememberCoroutineScope()
     var diagnosticBusy by remember { mutableStateOf(false) }
     val theme by container.preferences.theme.collectAsStateWithLifecycle()
+    val languageOptions = listOf(LanguageOption("", stringResource(R.string.language_system))) + languages
     val language by container.preferences.language.collectAsStateWithLifecycle()
     val batterySaver by container.preferences.batterySaver.collectAsStateWithLifecycle()
     val equalizerPreset by container.preferences.equalizerPreset.collectAsStateWithLifecycle()
@@ -198,7 +199,7 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
         SettingCard(
             icon = Icons.Rounded.Language,
             title = stringResource(R.string.language),
-            value = languages.firstOrNull { it.code == language }?.label ?: "English",
+            value = languageOptions.firstOrNull { it.code == language }?.label ?: "English",
             onClick = { showLanguages = true },
         )
         GlassCard(Modifier.fillMaxWidth()) {
@@ -405,12 +406,12 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
     if (showLanguages) {
         ChoiceDialog(
             title = stringResource(R.string.language),
-            options = languages,
+            options = languageOptions,
             selected = language,
             onSelect = { option ->
                 container.preferences.setLanguage(option.code)
                 showLanguages = false
-                (context as? Activity)?.recreate()
+                if (android.os.Build.VERSION.SDK_INT < 33) (context as? Activity)?.recreate()
             },
             onDismiss = { showLanguages = false },
         )

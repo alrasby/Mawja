@@ -90,6 +90,10 @@ jobs:
         with:
           name: Mawja-debug
           path: main-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mawja-playback-test
+          path: trial-test-apk
       - name: Build and inspect the separate APK
         run: |
           set -euo pipefail
@@ -125,6 +129,10 @@ jobs:
             grep -Fq 'Status: ok' trial-output/main-launch.txt
             adb shell am start -W -n com.mawja.player.trial/com.mawja.player.MainActivity | tee trial-output/trial-launch.txt
             grep -Fq 'Status: ok' trial-output/trial-launch.txt
+            mkdir -p trial-verification
+            adb install trial-test-apk/*.apk
+            adb shell am instrument -w -r -e class com.mawja.player.PlaybackContinuityTest,com.mawja.player.CarRadioBrowserTest com.mawja.player.test/androidx.test.runner.AndroidJUnitRunner | tee trial-verification/playback-continuity.txt
+            grep -Fq 'OK (3 tests)' trial-verification/playback-continuity.txt
             python3 scripts/video-ui-smoke.py trial-verification com.mawja.player.trial
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,3 +1,7 @@
+# Playback and system language update — 2026-12-05
+
+The update adds system language by default with migration of explicit choices to Android's app-language settings on Android 13+, saved positions for seekable local files at least five minutes long, persistent name/date sorting per device media filter, and Media3 queue reorder/removal. Android Auto shares the session timeline and local resume callback. Emulator verification is configured for the MediaBrowser protocol and fullscreen regression. An actual vehicle remains necessary to verify head-unit UI. The roadmap records the approved order of later releases.
+
 # Fullscreen navigation follow-up — 2026-12-05
 
 Added 16 dp above the fullscreen controller's bottom system inset. System Back closes fullscreen and Now Playing together and returns to the existing folder. The corner exit icon returns to the video preview. [CI 47494843280](https://github.com/alrasby/mawja/actions/runs/47494843280) verified both fixture orientations, playback position, rotation, Back to the Movies folder, and a second Back exiting the app on Android 15. [Trial APK](https://github.com/alrasby/mawja/actions/runs/47494843280/artifacts/15922870875) and [screenshots](https://github.com/alrasby/mawja/actions/runs/47494843280/artifacts/15922870874) are from source `e1ceb00e0804949c9cb0eb204efd4821c4be32ec`.

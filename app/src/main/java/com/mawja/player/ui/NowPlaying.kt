@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -39,6 +42,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -218,6 +225,8 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val tint = rememberArtworkColor(track.artworkUrl, colors.surfaceVariant)
     val isFavorite = favorites.any { it.id == track.id }
     var showSleep by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
+    val queue by player.queue.collectAsStateWithLifecycle()
     var fullscreen by rememberSaveable(track.id) { mutableStateOf(false) }
     var zoom by rememberSaveable(track.id) { mutableStateOf(false) }
     var videoRatio by remember(renderPlayer, track.id) { mutableFloatStateOf(16f / 9f) }
@@ -410,6 +419,25 @@ fun NowPlayingScreen(onClose: () -> Unit) {
 
             }
 
+            if (queue.titles.size > 1 || (track.source == SourceType.LOCAL &&
+                    state.durationMs >= com.mawja.player.playback.MIN_RESUME_DURATION_MS)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (queue.titles.size > 1) {
+                        TextButton(onClick = { showQueue = true }) {
+                            Icon(Icons.Rounded.QueueMusic, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.playback_queue))
+                        }
+                    }
+                    if (track.source == SourceType.LOCAL && state.durationMs >= com.mawja.player.playback.MIN_RESUME_DURATION_MS) {
+                        TextButton(onClick = { player.seekTo(0) }) {
+                            Text(stringResource(R.string.playback_start_over))
+                        }
+                    }
+                }
+            }
+
             if (state.error != null) {
                 Spacer(Modifier.height(16.dp))
                 Text(
@@ -446,6 +474,38 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 fullscreen = false
                 onClose()
             },
+        )
+    }
+
+    if (showQueue) {
+        GlassDialog(
+            onDismissRequest = { showQueue = false },
+            title = { Text(stringResource(R.string.playback_queue)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    itemsIndexed(queue.titles) { index, title ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                title,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = if (index == queue.currentIndex) colors.primary else colors.onSurface,
+                            )
+                            IconButton(onClick = { player.moveQueueItem(index, index - 1) }, enabled = index > 0) {
+                                Icon(Icons.Rounded.ArrowUpward, stringResource(R.string.queue_move_up, title))
+                            }
+                            IconButton(onClick = { player.moveQueueItem(index, index + 1) }, enabled = index < queue.titles.lastIndex) {
+                                Icon(Icons.Rounded.ArrowDownward, stringResource(R.string.queue_move_down, title))
+                            }
+                            IconButton(onClick = { player.removeQueueItem(index) }, enabled = index != queue.currentIndex) {
+                                Icon(Icons.Rounded.Close, stringResource(R.string.queue_remove, title))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showQueue = false }) { Text(stringResource(R.string.close)) } },
         )
     }
 

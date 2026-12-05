@@ -31,6 +31,8 @@ import kotlinx.coroutines.withContext
 import java.util.LinkedHashMap
 
 
+data class PlaybackQueue(val titles: List<String> = emptyList(), val currentIndex: Int = -1)
+
 data class PlayerUiState(
     val track: Track? = null,
     val liveText: String? = null,
@@ -67,9 +69,23 @@ class PlayerManager(
     private val _controllerState = MutableStateFlow<MediaController?>(null)
     val controllerState: StateFlow<MediaController?> = _controllerState.asStateFlow()
 
+    private val _queue = MutableStateFlow(PlaybackQueue())
+    val queue: StateFlow<PlaybackQueue> = _queue.asStateFlow()
+
+    private fun syncQueue(player: Player) {
+        val titles = List(player.mediaItemCount) { index ->
+            player.getMediaItemAt(index).mediaMetadata.title?.toString().orEmpty()
+        }
+        _queue.value = PlaybackQueue(titles, player.currentMediaItemIndex.takeIf { titles.isNotEmpty() } ?: -1)
+    }
+
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            if (!closed) sync()
+            if (closed) return
+            sync()
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED) || events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                syncQueue(player)
+            }
         }
     }
 
@@ -87,6 +103,7 @@ class PlayerManager(
                     pending.forEach { it(c) }
                     pending.clear()
                     sync()
+                    syncQueue(c)
                 } else c?.release()
             },
             ContextCompat.getMainExecutor(context),
@@ -196,6 +213,18 @@ class PlayerManager(
         c.stop()
         c.clearMediaItems()
         _state.value = PlayerUiState()
+    }
+
+    fun moveQueueItem(from: Int, to: Int) = withController { controller ->
+        if (controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
+            from in 0 until controller.mediaItemCount && to in 0 until controller.mediaItemCount
+        ) controller.moveMediaItem(from, to)
+    }
+
+    fun removeQueueItem(index: Int) = withController { controller ->
+        if (controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
+            index in 0 until controller.mediaItemCount
+        ) controller.removeMediaItem(index)
     }
 
     fun next() = withController { it.seekToNext() }

@@ -130,12 +130,14 @@ private fun LocalContent(vm: LocalVm, onRequestAccess: (() -> Unit)?) {
     val visibleItems = remember(state.items, hiddenFolders) {
         state.items.filter { it.folder.isBlank() || it.folder !in hiddenFolders }
     }
-    val mediaItems = remember(visibleItems, media) {
-        when (media) {
+    var sortByDate by remember(media) { mutableStateOf(container.preferences.sortDeviceByDate(media.name)) }
+    val mediaItems = remember(visibleItems, media, sortByDate) {
+        val items = when (media) {
             DeviceMedia.ALL -> visibleItems
             DeviceMedia.MUSIC -> visibleItems.filterNot { it.isVideo }
             DeviceMedia.VIDEO -> visibleItems.filter { it.isVideo }
         }
+        if (sortByDate) items.sortedByDescending { it.dateAdded } else items
     }
 
     // Load string resources outside remember blocks
@@ -147,14 +149,14 @@ private fun LocalContent(vm: LocalVm, onRequestAccess: (() -> Unit)?) {
     val albumsTitle = stringResource(R.string.albums)
     val artistsTitle = stringResource(R.string.artists)
 
-    val groups = remember(mediaItems, grouping, unknownFolder, unknownAlbum, unknownArtist, videoLabel) {
+    val groups = remember(mediaItems, sortByDate, grouping, unknownFolder, unknownAlbum, unknownArtist, videoLabel) {
         mediaItems.groupBy { track ->
             when (grouping) {
                 DeviceGrouping.FOLDER -> track.folder.ifBlank { unknownFolder }
                 DeviceGrouping.ALBUM -> track.album.ifBlank { track.folder.ifBlank { if (track.isVideo) videoLabel else unknownAlbum } }
                 DeviceGrouping.ARTIST -> track.artist.ifBlank { track.folder.ifBlank { if (track.isVideo) videoLabel else unknownArtist } }
             }
-        }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+        }.let { if (sortByDate) it else it.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
     }
     val activeGroup = openedGroup?.takeIf { it in groups }
     val activeTracks = activeGroup?.let { groups.getValue(it) }.orEmpty()
@@ -193,6 +195,16 @@ private fun LocalContent(vm: LocalVm, onRequestAccess: (() -> Unit)?) {
                 )
             }
         }
+        FilterChip(
+            selected = sortByDate,
+            onClick = {
+                sortByDate = !sortByDate
+                container.preferences.setDeviceSortByDate(media.name, sortByDate)
+            },
+            label = { Text(stringResource(if (sortByDate) R.string.sort_date_added else R.string.sort_by_name)) },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
         if (onRequestAccess != null) {
             androidx.compose.material3.TextButton(onClick = onRequestAccess, modifier = Modifier.padding(horizontal = 12.dp)) {
                 Text(stringResource(R.string.grant_access))
