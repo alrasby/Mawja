@@ -1,3 +1,7 @@
+# Fullscreen playback settings — 2026-12-05
+
+The fullscreen gear opens settings in a centered dialog instead of Media3's gear-anchored popup. Playback speed and audio track selection use the same player. Trial regression checks the menu bounds and playback position. Device-side AI video enhancement was discussed as a separate feature.
+
 # Playback and system language update — 2026-12-05
 
 The update adds system language by default with migration of explicit choices to Android's app-language settings on Android 13+, saved positions for seekable local files at least five minutes long, persistent name/date sorting per device media filter, and Media3 queue reorder/removal. Android Auto shares the session timeline and local resume callback. The [Android 15 trial run](https://github.com/alrasby/mawja/actions/runs/47521368691) passed MediaBrowser resume and queue regression, language resolution, radio browse, and public UI fullscreen regression for both fixture orientations on source `5ae476a642dc765a47ead118f59d01d7e4442170`. The [trial artifact](https://github.com/alrasby/mawja/actions/runs/47521368691/artifacts/15933283495) checksum verified. An actual vehicle remains necessary to verify head-unit UI. The roadmap records the approved order of later releases.

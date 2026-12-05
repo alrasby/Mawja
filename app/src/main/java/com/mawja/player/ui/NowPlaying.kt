@@ -10,6 +10,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -64,6 +66,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,13 +100,18 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.VideoSize
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.ui.DefaultTrackNameProvider
+import androidx.media3.ui.R as Media3UiR
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.palette.graphics.Palette
@@ -528,12 +536,16 @@ private fun VideoPlayerSurface(
     modifier: Modifier,
     zoom: Boolean = false,
     controllerInsets: Insets? = null,
+    onSettings: (() -> Unit)? = null,
 ) {
     AndroidView(
         modifier = modifier.background(Color.Black),
         factory = { context ->
             PlayerView(context).apply {
                 useController = false
+                if (onSettings != null) {
+                    findViewById<View>(Media3UiR.id.exo_settings).setOnClickListener { onSettings() }
+                }
                 setEnableComposeSurfaceSyncWorkaround(true)
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
@@ -544,7 +556,7 @@ private fun VideoPlayerSurface(
             view.useController = controllerInsets != null
             if (controllerInsets != null) {
                 // Inset the controller without shrinking the video surface.
-                val controller = view.findViewById<View>(androidx.media3.ui.R.id.exo_controller)
+                val controller = view.findViewById<View>(Media3UiR.id.exo_controller)
                 val params = controller.layoutParams as FrameLayout.LayoutParams
                 if (params.leftMargin != controllerInsets.left ||
                     params.topMargin != controllerInsets.top ||
@@ -587,6 +599,7 @@ private fun FullscreenVideo(
             insets.hide(WindowInsetsCompat.Type.systemBars())
             onDispose { insets.show(WindowInsetsCompat.Type.systemBars()) }
         }
+        var showSettings by rememberSaveable { mutableStateOf(false) }
         val safeInsets = WindowInsets.statusBarsIgnoringVisibility
             .union(WindowInsets.navigationBarsIgnoringVisibility)
             .union(WindowInsets.displayCutout)
@@ -599,7 +612,7 @@ private fun FullscreenVideo(
             safeInsets.getBottom(density) + with(density) { 16.dp.roundToPx() },
         )
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize(), zoom, controllerInsets)
+            VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize(), zoom, controllerInsets) { showSettings = true }
             Box(Modifier.fillMaxSize().windowInsetsPadding(safeInsets).padding(8.dp)) {
                 IconButton(
                     onClick = onToggleZoom,
@@ -624,6 +637,95 @@ private fun FullscreenVideo(
                 }
             }
         }
+        if (showSettings) VideoPlaybackSettings(renderPlayer) { showSettings = false }
+    }
+}
+
+private enum class VideoSettingsPage { MAIN, SPEED, AUDIO }
+
+@Composable
+@SuppressLint("UnsafeOptInUsageError")
+private fun VideoPlaybackSettings(player: Player, onClose: () -> Unit) {
+    var page by rememberSaveable { mutableStateOf(VideoSettingsPage.MAIN) }
+    val resources = LocalContext.current.resources
+    val names = remember(resources) { DefaultTrackNameProvider(resources) }
+    val tracks = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+    val speedLabel = stringResource(Media3UiR.string.exo_controls_playback_speed)
+    val audioLabel = stringResource(Media3UiR.string.exo_track_selection_title_audio)
+    val back = { if (page == VideoSettingsPage.MAIN) onClose() else page = VideoSettingsPage.MAIN }
+    GlassDialog(
+        onDismissRequest = back,
+        title = {
+            Text(when (page) {
+                VideoSettingsPage.MAIN -> stringResource(R.string.settings)
+                VideoSettingsPage.SPEED -> speedLabel
+                VideoSettingsPage.AUDIO -> audioLabel
+            })
+        },
+        text = {
+            when (page) {
+                VideoSettingsPage.MAIN -> {
+                    TextButton(
+                        onClick = { page = VideoSettingsPage.SPEED },
+                        enabled = player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH),
+                    ) { Text(speedLabel) }
+                    TextButton(
+                        onClick = { page = VideoSettingsPage.AUDIO },
+                        enabled = tracks.isNotEmpty() && player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS),
+                    ) { Text(audioLabel) }
+                }
+                VideoSettingsPage.SPEED -> {
+                    val speeds = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+                    val labels = resources.getStringArray(Media3UiR.array.exo_controls_playback_speeds)
+                    for ((speed, label) in speeds.zip(labels.asList())) {
+                        VideoSettingOption(label, player.playbackParameters.speed == speed) {
+                            if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) player.setPlaybackSpeed(speed)
+                            onClose()
+                        }
+                    }
+                }
+                VideoSettingsPage.AUDIO -> {
+                    val parameters = player.trackSelectionParameters
+                    val automatic = parameters.overrides.values.none { it.type == C.TRACK_TYPE_AUDIO }
+                    VideoSettingOption(stringResource(Media3UiR.string.exo_track_selection_auto), automatic) {
+                        if (player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) {
+                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                                .build()
+                        }
+                        onClose()
+                    }
+                    for (group in tracks) {
+                        for (index in 0 until group.length) {
+                            if (!group.isTrackSupported(index)) continue
+                            val override = parameters.overrides[group.mediaTrackGroup]
+                            VideoSettingOption(names.getTrackName(group.getTrackFormat(index)), override?.trackIndices?.contains(index) == true) {
+                                if (player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) {
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
+                                        .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                                        .build()
+                                }
+                                onClose()
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = back) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+@Composable
+private fun VideoSettingOption(label: String, isSelected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).selectable(isSelected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = isSelected, onClick = null)
+        Text(label, Modifier.padding(12.dp))
     }
 }
 

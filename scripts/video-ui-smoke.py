@@ -153,7 +153,21 @@ try:
             assert right < width//4 if edge == 'left' else left > width*3//4, button.attrib
         hide_native_controls()
         screenshot(name+'-native-controls')
-        hide_native_controls()
+        find('Settings',tap=True)
+        speed = find('Speed')
+        audio = find('Audio')
+        for option in (speed, audio, find('Close')):
+            _,top,_,bottom = bounds(option)
+            assert height//6 < top < bottom < height*5//6, option.attrib
+        screenshot(name+'-settings')
+        find('Speed',tap=True)
+        find('Normal',tap=True)
+        try:
+            find('Exit full screen')
+        except UiBusy:
+            hide_native_controls()
+            find('Exit full screen')
+        assert abs(position()-before)<1000, 'Settings reset playback'
         assert_video_image(name+'-fullscreen-fit')
         find('Zoom to fill (crops edges)',tap=True)
         find('Fit video'); assert_video_image(name+'-fullscreen-zoom')
