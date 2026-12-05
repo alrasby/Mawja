@@ -1,6 +1,6 @@
 # Optional fullscreen picture adjustment — 2026-12-05
 
-Local fullscreen videos now offer original picture, brighter image, higher contrast and an on-device AI recommendation. Automatic adjustment samples one displayed frame and uses a small nearest-centroid model trained on synthetic exposure and contrast distortions. Correction is display-only and session-scoped, with the original SurfaceView retained until adjustment is applied. No upscale, denoise or export is included. Trial verification checks the actual output and playback position.
+Local fullscreen videos now offer original picture, brighter image, higher contrast and an on-device AI recommendation. Automatic adjustment samples one displayed frame and uses a small nearest-centroid model trained on synthetic exposure and contrast distortions. Correction is display-only and session-scoped, with the original SurfaceView retained until adjustment is applied. No upscale, denoise or export is included. The [Android 15 trial](https://github.com/alrasby/mawja/actions/runs/47526617946) passed frame-based recommendation, a measured brightness change in the rendered pixels, and preserved playback position, along with the previous playback and fullscreen regressions. [Trial APK](https://github.com/alrasby/mawja/actions/runs/47526617946/artifacts/15935901625) checksum verified on source `77a35ff51a6dce4e39726db5409c2a9bfa5f2b70`. Physical quality, battery and thermal tests are pending.
 
 # Fullscreen playback settings — 2026-12-05
 
