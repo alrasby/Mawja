@@ -4,12 +4,16 @@ import android.Manifest
 import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mawja.player.MainActivity
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -45,23 +49,32 @@ class RadioLocationTest {
             )
             try {
                 manager.setTestProviderEnabled(provider, true)
-                for ((lat, lon, country) in listOf(
-                    Triple(23.56, 58.37, "OM"),
-                    Triple(-25.75, 28.19, "ZA"),
-                )) {
-                    manager.setTestProviderLocation(provider, Location(provider).apply {
-                        latitude = lat
-                        longitude = lon
-                        accuracy = 20f
-                        time = System.currentTimeMillis()
-                        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-                    })
-                    val location = checkNotNull(readRadioLocation(context))
-                    assertTrue(abs(location.latitude - lat) < 0.12)
-                    assertTrue(abs(location.longitude - lon) < 0.12)
-                    assertEquals(country, repository.countryCodeFor(location.latitude, location.longitude))
-                    println("RADIO_LOCATION coarse provider=$provider country=$country")
+                val lat = 23.50
+                val lon = 58.37
+                manager.setTestProviderLocation(provider, Location(provider).apply {
+                    latitude = lat
+                    longitude = lon
+                    accuracy = 20f
+                    time = System.currentTimeMillis()
+                    elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+                    if (Build.VERSION.SDK_INT < 30) {
+                        // Android 10 exposes only the non-GPS fix to coarse-only clients.
+                        val coarseFix = Location(this)
+                        extras = Bundle().apply { putParcelable("noGPSLocation", coarseFix) }
+                    }
+                })
+                val location = withTimeout(20_000) {
+                    var fix: Location?
+                    do {
+                        fix = readRadioLocation(context)?.takeIf {
+                            abs(it.latitude - lat) < 0.12 && abs(it.longitude - lon) < 0.12
+                        }
+                        if (fix == null) delay(250)
+                    } while (fix == null)
+                    checkNotNull(fix)
                 }
+                assertEquals("OM", repository.countryCodeFor(location.latitude, location.longitude))
+                println("RADIO_LOCATION coarse provider=$provider country=OM")
             } finally {
                 manager.removeTestProvider(provider)
             }

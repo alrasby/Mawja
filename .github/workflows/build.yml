@@ -175,10 +175,14 @@ jobs:
             python scripts/ui-refinement-smoke.py --radio-only | tee radio-report/ui.txt
             cp runtime-report/local-manual-oman.png runtime-report/world-country-picker.png radio-report/
             adb shell appops set com.mawja.player android:mock_location allow
+            radio_result=0
             adb shell am instrument -w -r -e class com.mawja.player.data.radio.RadioLocationTest com.mawja.player.test/androidx.test.runner.AndroidJUnitRunner | tee radio-report/local.txt
-            grep -Fq 'OK (2 tests)' radio-report/local.txt
-            if [ '${{ matrix.api }}' = 35 ]; then adb shell am instrument -w -r -e class com.mawja.player.data.radio.WorldRadioPlaybackTest com.mawja.player.test/androidx.test.runner.AndroidJUnitRunner | tee radio-report/international.txt; fi
-            if [ '${{ matrix.api }}' = 35 ]; then grep -Fq 'OK (1 test)' radio-report/international.txt; fi
+            grep -Fq 'OK (2 tests)' radio-report/local.txt || radio_result=1
+            if [ '${{ matrix.api }}' = 35 ]; then
+              adb shell am instrument -w -r -e class com.mawja.player.data.radio.WorldRadioPlaybackTest com.mawja.player.test/androidx.test.runner.AndroidJUnitRunner | tee radio-report/international.txt
+              grep -Fq 'OK (1 test)' radio-report/international.txt || radio_result=1
+            fi
+            exit "$radio_result"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
