@@ -1,3 +1,7 @@
+# Fullscreen video controls — 2026-12-05
+
+Fullscreen now uses separate corner buttons for fit/zoom and exit. The Media3 controller respects system-bar and display-cutout insets independently of the video. [Android 15 trial verification](https://github.com/alrasby/mawja/actions/runs/47492592553) passed on source `bc669e4fee46a695539d46b654d6580254f261e9` for portrait and landscape clips, rotation, retained position, and playback resume. The [screenshots](https://github.com/alrasby/mawja/actions/runs/47492592553/artifacts/15920833344) show the full timeline, times and settings. The [APK artifact](https://github.com/alrasby/mawja/actions/runs/47492592553/artifacts/15920953037) checksum verified. The previous trial used a different test certificate, so replacing it requires uninstalling that trial first. Samsung One UI and Secure Folder were not tested on physical hardware.
+
 # Side-by-side trial APK — 2026-12-05
 
 The radio verification branch builds `Mawja-Trial.apk` with `assembleTrial`. Its package is `com.mawja.player.trial` and its launcher shows Mawja Trial or موجّه التجريبي. The APK is test-signed with debugging disabled. Android 15 emulator installation and launch passed for both the main and trial packages in [CI 47487334521](https://github.com/alrasby/mawja/actions/runs/47487334521) on source `bdca269d8f54dd4c6443a2901ca17ea1c9505994`. The [trial artifact](https://github.com/alrasby/mawja/actions/runs/47487334521/artifacts/15919655429) contains the APK and checksum. Secure Folder behavior requires a Samsung handset.
