@@ -65,7 +65,17 @@ class PreferencesStore(private val context: Context) {
 
     fun refreshLanguage() { _language.value = appLanguageChoice(context).substringBefore(',').substringBefore('-') }
     fun setBatterySaver(value: Boolean) { prefs.edit().putBoolean(KEY_BATTERY_SAVER, value).apply(); _batterySaver.value = value }
-    fun setEqualizerPreset(value: String) { val preset = value.ifBlank { "flat" }; prefs.edit().putString(KEY_EQ_PRESET, preset).apply(); _equalizerPreset.value = preset }
+    internal fun customEqualizer(): CustomEqualizer =
+        CustomEqualizer.parse(prefs.getString("equalizer_custom", "").orEmpty()) ?: CustomEqualizer()
+
+    fun setEqualizerPreset(value: String) {
+        val preset = value.ifBlank { "flat" }
+        prefs.edit().apply {
+            putString(KEY_EQ_PRESET, preset)
+            if (CustomEqualizer.parse(preset) != null) putString("equalizer_custom", preset)
+        }.apply()
+        _equalizerPreset.value = preset
+    }
     fun setShowMusicFolders(value: Boolean) { prefs.edit().putBoolean(KEY_SHOW_MUSIC_FOLDERS, value).apply(); _showMusicFolders.value = value }
     fun setAudiusEnabled(value: Boolean) { prefs.edit().putBoolean(KEY_AUDIUS_ENABLED, value).apply(); _audiusEnabled.value = value }
     fun setYoutubeEnabled(value: Boolean) { prefs.edit().putBoolean(KEY_YOUTUBE_ENABLED, value).apply(); _youtubeEnabled.value = value }

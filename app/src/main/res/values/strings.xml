@@ -174,4 +174,20 @@
     <string name="video_picture_analyzing">Analyzing frame…</string>
     <string name="video_picture_auto_result">AI recommendation · %1$s</string>
     <string name="video_picture_unavailable">Could not analyze this frame. Try again while the video is visible.</string>
+    <string name="player_lyrics">Lyrics</string>
+    <string name="player_details">Track details</string>
+    <string name="player_share_file">Share audio file</string>
+    <string name="player_share_failed">Could not share this file</string>
+    <string name="player_queue_count">Playback queue (%1$d)</string>
+    <string name="player_length">Duration %1$s</string>
+    <string name="player_eq_off">Off</string>
+    <string name="player_eq_rock">Rock</string>
+    <string name="player_eq_pop">Pop</string>
+    <string name="player_choose_lyrics">Open LRC lyrics</string>
+    <string name="player_lyrics_hint">Choose a timed LRC file for this track.</string>
+    <string name="player_lyrics_error">No timed lyrics could be read.</string>
+    <string name="player_eq_custom">Custom</string>
+    <string name="player_eq_loudness">Loudness</string>
+    <string name="player_eq_save">Save custom preset</string>
+    <string name="player_eq_level">%1$s · %2$d dB</string>
 </resources>

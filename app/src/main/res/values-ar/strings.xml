@@ -174,4 +174,20 @@
     <string name="video_picture_analyzing">جارٍ تحليل الصورة…</string>
     <string name="video_picture_auto_result">اقتراح الذكاء الاصطناعي · %1$s</string>
     <string name="video_picture_unavailable">تعذّر تحليل الصورة. حاول مجددًا أثناء ظهور الفيديو.</string>
+    <string name="player_lyrics">الكلمات</string>
+    <string name="player_details">تفاصيل المقطع</string>
+    <string name="player_share_file">مشاركة ملف الصوت</string>
+    <string name="player_share_failed">تعذّرت مشاركة هذا الملف</string>
+    <string name="player_queue_count">قائمة انتظار التشغيل (%1$d)</string>
+    <string name="player_length">المدة %1$s</string>
+    <string name="player_eq_off">إيقاف</string>
+    <string name="player_eq_rock">روك</string>
+    <string name="player_eq_pop">بوب</string>
+    <string name="player_choose_lyrics">فتح ملف كلمات LRC</string>
+    <string name="player_lyrics_hint">اختر ملف كلمات LRC متزامنًا لهذا المقطع.</string>
+    <string name="player_lyrics_error">تعذّرت قراءة كلمات متزامنة.</string>
+    <string name="player_eq_custom">مخصص</string>
+    <string name="player_eq_loudness">جهارة الصوت</string>
+    <string name="player_eq_save">حفظ الإعداد المخصص</string>
+    <string name="player_eq_level">%1$s · %2$d ديسيبل</string>
 </resources>

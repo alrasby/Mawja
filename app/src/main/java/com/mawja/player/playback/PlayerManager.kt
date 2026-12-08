@@ -215,6 +215,16 @@ class PlayerManager(
         _state.value = PlayerUiState()
     }
 
+    fun playQueueItem(index: Int) = withController { controller ->
+        if (index in 0 until controller.mediaItemCount &&
+            controller.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM)
+        ) {
+            if (index != controller.currentMediaItemIndex) controller.seekToDefaultPosition(index)
+            if (controller.playbackState == Player.STATE_IDLE) controller.prepare()
+            controller.play()
+        }
+    }
+
     fun moveQueueItem(from: Int, to: Int) = withController { controller ->
         if (controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
             from in 0 until controller.mediaItemCount && to in 0 until controller.mediaItemCount

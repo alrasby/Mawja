@@ -116,6 +116,52 @@ def assert_video_image(name):
         previous=row
     assert saturated>500, f'{name}: no decoded color bars visible ({saturated} pixels)'
     return sum(dark_channels) / len(dark_channels)
+def verify_audio_player():
+    import wave
+    title = 'MawjaAudio'
+    fixture = out/(title+'.wav')
+    with wave.open(str(fixture), 'wb') as audio:
+        audio.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+        audio.writeframes(bytes(8000*2*30))
+    remote = '/sdcard/Music/'+fixture.name
+    adb('push',str(fixture),remote)
+    adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+remote)
+    for _ in range(15):
+        indexed = adb('shell','content','query','--uri','content://media/external/audio/media','--projection','_id:_display_name').decode()
+        row = next((row for row in indexed.splitlines() if fixture.name in row), '')
+        media_id = re.search(r'_id=(\d+)',row)
+        if media_id: break
+        time.sleep(1)
+    assert media_id, 'Audio was not indexed'
+    adb('shell','am','force-stop',package)
+    adb('shell','am','start','-W','-n',package+'/com.mawja.player.MainActivity','-a',
+        'android.intent.action.VIEW','-d','content://media/external/audio/media/'+media_id[1],
+        '-t','audio/wav','--grant-read-uri-permission')
+    find(title,tap=True,bottommost=True)
+    tap_playback('Pause')
+    screenshot('audio-player')
+    find('Equalizer',tap=True)
+    find('Bass',tap=True)
+    width,height = screen_size()
+    adb('shell','input','swipe',str(width//2),str(height*3//4),str(width//2),str(height//3),'350')
+    find('Save custom preset')
+    screenshot('audio-equalizer')
+    adb('shell','input','keyevent','4');time.sleep(.5)
+    find('Lyrics',tap=True)
+    find('Open LRC lyrics')
+    find('Close',tap=True)
+    find('Track details',tap=True)
+    find('Track details')
+    find('Close',tap=True)
+    find('Playback queue',tap=True)
+    find('Playback queue (1)')
+    screenshot('audio-queue')
+    adb('shell','input','keyevent','4');time.sleep(.5)
+    find('Share audio file',tap=True)
+    assert 'ChooserActivity' in adb('shell','dumpsys','activity','activities').decode()
+    adb('shell','input','keyevent','4')
+    (out/'audio-result.txt').write_text('PASS: audio tools, equalizer, LRC entry, details, queue and system share chooser\n')
+
 results=[]
 original_confirmation=adb('shell','settings','get','secure','immersive_mode_confirmations').decode().strip()
 try:
@@ -126,6 +172,8 @@ try:
     adb('shell','settings','put','system','user_rotation','0')
     adb('shell','pm','grant',package,'android.permission.READ_MEDIA_VIDEO')
     adb('shell','pm','grant',package,'android.permission.READ_MEDIA_AUDIO')
+    if package.endswith('.trial'):
+        verify_audio_player()
     for name, size in [('portrait','180x320'),('landscape','320x180')]:
         filename='MawjaVideo_'+name+'.mp4'; local=out/filename
         shutil.copyfile(pathlib.Path(__file__).parent/'testdata'/(name+'.mp4'), local)

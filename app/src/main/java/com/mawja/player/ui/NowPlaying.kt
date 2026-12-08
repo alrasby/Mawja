@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.displayCutout
@@ -49,7 +50,12 @@ import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -129,7 +135,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private fun formatTime(ms: Long): String {
+internal fun formatTime(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)
     return String.format(Locale.getDefault(), "%d:%02d", total / 60, total % 60)
 }
@@ -237,6 +243,10 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val isFavorite = favorites.any { it.id == track.id }
     var showSleep by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var audioPanel by remember(track.id) { mutableStateOf<AudioPlayerPanel?>(null) }
+    val shareUri = track.playbackUri?.let(android.net.Uri::parse)?.takeIf {
+        track.source == SourceType.LOCAL && it.scheme == "content"
+    }
     val queue by player.queue.collectAsStateWithLifecycle()
     var fullscreen by rememberSaveable(track.id) { mutableStateOf(false) }
     var zoom by rememberSaveable(track.id) { mutableStateOf(false) }
@@ -268,7 +278,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(horizontal = if (track.isVideo) 24.dp else 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -276,6 +286,11 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.close), tint = colors.onBackground)
                 }
                 Spacer(Modifier.weight(1f))
+                if (!track.isVideo) {
+                    IconButton(onClick = player::stop) {
+                        Icon(Icons.Rounded.Stop, stringResource(R.string.stop))
+                    }
+                }
                 IconButton(onClick = { showSleep = true }) {
                     Icon(
                         Icons.Rounded.Timer,
@@ -314,13 +329,12 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                     }
                 }
             } else {
+                val maxCover = (LocalConfiguration.current.screenHeightDp * .47f).dp
                 Artwork(
                     track.artworkUrl,
                     track.source,
-                    Modifier
-                        .fillMaxWidth(0.88f)
-                        .aspectRatio(1f),
-                    corner = 24.dp,
+                    Modifier.widthIn(max = maxCover).fillMaxWidth().aspectRatio(1f),
+                    corner = 28.dp,
                 )
             }
             Spacer(Modifier.height(28.dp))
@@ -423,20 +437,51 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                             )
                         }
                     }
-                    IconButton(onClick = player::stop) {
-                        Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop), tint = colors.onSurfaceVariant)
+                    if (track.isVideo) {
+                        IconButton(onClick = player::stop) {
+                            Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop), tint = colors.onSurfaceVariant)
+                        }
                     }
                 }
 
             }
 
-            if (queue.titles.size > 1 || (track.source == SourceType.LOCAL &&
+            if (!track.isVideo) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    IconButton(onClick = { audioPanel = AudioPlayerPanel.EQUALIZER }) {
+                        Icon(Icons.Rounded.Equalizer, stringResource(R.string.equalizer))
+                    }
+                    if (!track.isLive && renderPlayer != null) {
+                        IconButton(onClick = { audioPanel = AudioPlayerPanel.SPEED }) {
+                            Icon(Icons.Rounded.Speed, stringResource(Media3UiR.string.exo_controls_playback_speed))
+                        }
+                    }
+                    if (track.source == SourceType.LOCAL) {
+                        IconButton(onClick = { audioPanel = AudioPlayerPanel.LYRICS }) {
+                            Icon(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics))
+                        }
+                    }
+                    if (shareUri != null) {
+                        IconButton(onClick = { sharePlaybackFile(context, shareUri) }) {
+                            Icon(Icons.Rounded.Share, stringResource(R.string.player_share_file))
+                        }
+                    }
+                    IconButton(onClick = { audioPanel = AudioPlayerPanel.DETAILS }) {
+                        Icon(Icons.Rounded.Info, stringResource(R.string.player_details))
+                    }
+                    IconButton(onClick = { showQueue = true }, enabled = queue.titles.isNotEmpty()) {
+                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.playback_queue))
+                    }
+                }
+            }
+
+            if ((track.isVideo && queue.titles.size > 1) || (track.source == SourceType.LOCAL &&
                     state.durationMs >= com.mawja.player.playback.MIN_RESUME_DURATION_MS)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (queue.titles.size > 1) {
+                    if (track.isVideo && queue.titles.size > 1) {
                         TextButton(onClick = { showQueue = true }) {
-                            Icon(Icons.Rounded.QueueMusic, contentDescription = null)
+                            Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.playback_queue))
                         }
@@ -489,17 +534,28 @@ fun NowPlayingScreen(onClose: () -> Unit) {
         )
     }
 
+    audioPanel?.let { panel ->
+        AudioPlayerTools(panel, track, state.durationMs, state.positionMs, renderPlayer) { audioPanel = null }
+    }
     if (showQueue) {
         GlassDialog(
             onDismissRequest = { showQueue = false },
-            title = { Text(stringResource(R.string.playback_queue)) },
+            title = { Text(stringResource(R.string.player_queue_count, queue.titles.size)) },
             text = {
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                LaunchedEffect(queue.currentIndex) {
+                    if (queue.currentIndex in queue.titles.indices) listState.scrollToItem(queue.currentIndex)
+                }
+                LazyColumn(Modifier.heightIn(max = 440.dp), state = listState) {
                     itemsIndexed(queue.titles) { index, title ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 title,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).clickable {
+                                    player.playQueueItem(index)
+                                    showQueue = false
+                                }.padding(vertical = 10.dp),
+                                fontWeight = if (index == queue.currentIndex) FontWeight.Bold else FontWeight.Normal,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 color = if (index == queue.currentIndex) colors.primary else colors.onSurface,
@@ -718,16 +774,7 @@ private fun VideoPlaybackSettings(
                         }
                     }
                 }
-                VideoSettingsPage.SPEED -> {
-                    val speeds = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-                    val labels = resources.getStringArray(Media3UiR.array.exo_controls_playback_speeds)
-                    for ((speed, label) in speeds.zip(labels.asList())) {
-                        VideoSettingOption(label, player.playbackParameters.speed == speed) {
-                            if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) player.setPlaybackSpeed(speed)
-                            onClose()
-                        }
-                    }
-                }
+                VideoSettingsPage.SPEED -> PlaybackSpeedOptions(player, onClose)
                 VideoSettingsPage.PICTURE -> {
                     TextButton(
                         enabled = !analyzing,
@@ -794,7 +841,7 @@ private fun VideoPlaybackSettings(
 }
 
 @Composable
-private fun VideoSettingOption(label: String, isSelected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun VideoSettingOption(label: String, isSelected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).selectable(isSelected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,

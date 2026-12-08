@@ -5,6 +5,8 @@ import android.Manifest
 import android.app.SearchManager
 import android.content.pm.PackageManager
 import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
+import com.mawja.player.data.CustomEqualizer
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.combine
@@ -81,6 +83,7 @@ class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     // All AudioEffect binder/native calls, including release, belong to this serial worker.
     private var equalizer: Equalizer? = null
+    private var loudness: LoudnessEnhancer? = null
     private val effectDispatcher = Executors.newSingleThreadExecutor { task ->
         Thread(task, "MawjaAudioEffects").apply { isDaemon = true }
     }.asCoroutineDispatcher()
@@ -286,19 +289,35 @@ class PlaybackService : MediaLibraryService() {
 
     private fun installEqualizer(audioSessionId: Int) {
         check(Thread.currentThread().name == "MawjaAudioEffects")
-        runCatching { equalizer?.release() }
-        equalizer = null
+        releaseEqualizer()
         installedAudioSessionId = audioSessionId
         if (audioSessionId <= 0) return
+        runCatching { loudness = LoudnessEnhancer(audioSessionId) }
         runCatching { equalizer = Equalizer(0, audioSessionId) }
             .onFailure { PlaybackDiagnostics.record("equalizer unavailable: ${it.javaClass.simpleName}") }
     }
 
+    private fun releaseEqualizer() {
+        runCatching { equalizer?.release() }
+        runCatching { loudness?.release() }
+        equalizer = null
+        loudness = null
+    }
+
     private fun applyEqualizerPreset(preset: String) {
         check(Thread.currentThread().name == "MawjaAudioEffects")
+        val custom = CustomEqualizer.parse(preset)
+        loudness?.let { effect ->
+            runCatching {
+                val gain = custom?.loudness ?: 0
+                effect.setTargetGain(gain * 100)
+                effect.enabled = gain > 0
+            }
+        }
         val eq = equalizer ?: return
         runCatching {
-            if (!eq.enabled) eq.enabled = true
+            eq.enabled = preset != "off"
+            if (!eq.enabled) return
             val range = eq.bandLevelRange
             val low = range[0].toInt()
             val high = range[1].toInt()
@@ -307,10 +326,13 @@ class PlaybackService : MediaLibraryService() {
                 val amount = when (preset) {
                     "bass" -> when { hz < 250 -> .86f; hz < 1_000 -> .66f; else -> .50f }
                     "vocal" -> when { hz < 250 -> .40f; hz < 4_000 -> .73f; else -> .58f }
+                    "rock" -> when { hz < 250 -> .75f; hz < 2_000 -> .48f; else -> .72f }
+                    "pop" -> when { hz < 250 -> .58f; hz < 4_000 -> .68f; else -> .55f }
                     "treble" -> when { hz < 1_000 -> .42f; hz < 4_000 -> .61f; else -> .84f }
                     else -> .50f
                 }
-                eq.setBandLevel(index.toShort(), (low + ((high - low) * amount)).toInt().toShort())
+                val level = custom?.gainFor(hz)?.times(100) ?: (low + (high - low) * amount).toInt()
+                eq.setBandLevel(index.toShort(), level.coerceIn(low, high).toShort())
             }
         }
     }
@@ -857,7 +879,7 @@ class PlaybackService : MediaLibraryService() {
         autoTracks.clear()
         effectsClosing = true
         effectScope.launch {
-            try { runCatching { equalizer?.release() }; equalizer = null }
+            try { releaseEqualizer() }
             finally { effectScope.cancel(); effectDispatcher.close() }
         }
         session?.run {
