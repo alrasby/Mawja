@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
@@ -264,28 +265,33 @@ fun NowPlayingScreen(onClose: () -> Unit) {
         renderPlayer?.let { updateSize(it.videoSize); it.addListener(listener) }
         onDispose { renderPlayer?.removeListener(listener) }
     }
-    var dragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableFloatStateOf(0f) }
+    var dragging by remember(track.id) { mutableStateOf(false) }
+    var dragValue by remember(track.id) { mutableFloatStateOf(0f) }
+    val showRestart = !track.isLive && track.source == SourceType.LOCAL &&
+        state.durationMs >= com.mawja.player.playback.MIN_RESUME_DURATION_MS
 
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(tint, colors.background))),
+            .background(Brush.verticalGradient(listOf(tint, colors.background)))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = if (track.isVideo) 20.dp else 16.dp),
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (track.isVideo) 24.dp else 16.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        val fontScale = LocalDensity.current.fontScale
+        val coverBudget = (maxHeight - 336.dp - (80 * (fontScale - 1f).coerceAtLeast(0f)).dp)
+            .coerceIn(96.dp, 440.dp)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.close), tint = colors.onBackground)
                 }
                 Spacer(Modifier.weight(1f))
+                if (showRestart) {
+                    IconButton(onClick = { player.seekTo(0L) }) {
+                        Icon(Icons.Rounded.Replay, stringResource(R.string.playback_start_over))
+                    }
+                }
                 if (!track.isVideo) {
                     IconButton(onClick = player::stop) {
                         Icon(Icons.Rounded.Stop, stringResource(R.string.stop))
@@ -307,216 +313,210 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-            if (track.isVideo && renderPlayer != null) {
-                BoxWithConstraints(Modifier.fillMaxWidth(0.92f)) {
-                    val cap = minOf(400.dp,
-                        (LocalConfiguration.current.screenHeightDp.dp * 0.55f).coerceAtLeast(96.dp))
-                    val previewHeight = (maxWidth / videoRatio).coerceIn(96.dp, cap)
-                    // Set a real bounded height instead of conflicting fixed-width /
-                    // aspect-ratio constraints, which overflowed after rotation.
-                    Box(Modifier.fillMaxWidth().height(previewHeight)
-                        .clip(RoundedCornerShape(24.dp)).background(Color.Black)) {
-                        // Only one view owns the controller's video surface at a time.
-                        if (!fullscreen) VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize())
-                        IconButton(
-                            onClick = { fullscreen = true },
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
-                                .background(Color.Black.copy(alpha = 0.6f), CircleShape),
-                        ) {
-                            Icon(Icons.Rounded.Fullscreen, stringResource(R.string.video_fullscreen), tint = Color.White)
+            val contentScroll = key(track.isVideo) { rememberScrollState() }
+            Column(
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(contentScroll),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(4.dp))
+                if (track.isVideo && renderPlayer != null) {
+                    BoxWithConstraints(Modifier.fillMaxWidth(0.92f)) {
+                        val cap = minOf(400.dp,
+                            (LocalConfiguration.current.screenHeightDp.dp * 0.55f).coerceAtLeast(96.dp))
+                        val previewHeight = (maxWidth / videoRatio).coerceIn(96.dp, cap)
+                        // Set a real bounded height instead of conflicting fixed-width /
+                        // aspect-ratio constraints, which overflowed after rotation.
+                        Box(Modifier.fillMaxWidth().height(previewHeight)
+                            .clip(RoundedCornerShape(24.dp)).background(Color.Black)) {
+                            // Only one view owns the controller's video surface at a time.
+                            if (!fullscreen) VideoPlayerSurface(renderPlayer, Modifier.fillMaxSize())
+                            IconButton(
+                                onClick = { fullscreen = true },
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                                    .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                            ) {
+                                Icon(Icons.Rounded.Fullscreen, stringResource(R.string.video_fullscreen), tint = Color.White)
+                            }
                         }
                     }
+                } else {
+                    Artwork(
+                        track.artworkUrl,
+                        track.source,
+                        Modifier.widthIn(max = coverBudget).fillMaxWidth().aspectRatio(1f),
+                        corner = 28.dp,
+                    )
                 }
-            } else {
-                val maxCover = (LocalConfiguration.current.screenHeightDp * .47f).dp
-                Artwork(
-                    track.artworkUrl,
-                    track.source,
-                    Modifier.widthIn(max = maxCover).fillMaxWidth().aspectRatio(1f),
-                    corner = 28.dp,
-                )
-            }
-            Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(10.dp))
 
-            Text(
-                track.title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-            val secondLine = state.liveText ?: track.subtitle
-            if (secondLine.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
                 Text(
-                    secondLine,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurfaceVariant,
+                    track.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
-            }
+                val secondLine = state.liveText ?: track.subtitle
+                if (secondLine.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        secondLine,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
 
-            Spacer(Modifier.height(20.dp))
-            Column(
-                Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(28.dp), tint)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (track.isLive) {
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(28.dp), tint)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (track.isLive) {
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.primaryContainer)
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(colors.primary))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.live), color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else {
+                        val duration = state.durationMs.coerceAtLeast(1L).toFloat()
+                        Slider(
+                            value = if (dragging) dragValue else state.positionMs.toFloat().coerceIn(0f, duration),
+                            onValueChange = { dragging = true; dragValue = it },
+                            onValueChangeFinished = {
+                                player.seekTo(dragValue.toLong())
+                                dragging = false
+                            },
+                            valueRange = 0f..duration,
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(formatTime(if (dragging) dragValue.toLong() else state.positionMs), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                            Text(formatTime(state.durationMs), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
                     Row(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(colors.primaryContainer)
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(colors.primary))
+                        if (!track.isLive) {
+                            IconButton(onClick = player::toggleShuffle) {
+                                Icon(
+                                    Icons.Rounded.Shuffle,
+                                    contentDescription = stringResource(R.string.shuffle),
+                                    tint = if (state.shuffle) colors.primary else colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        IconButton(onClick = player::previous, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.previous), tint = colors.onBackground, modifier = Modifier.size(36.dp))
+                        }
+                        FilledIconButton(onClick = player::toggle, modifier = Modifier.size(60.dp)) {
+                            if (state.isBuffering) {
+                                CircularProgressIndicator(Modifier.size(32.dp), color = colors.onPrimary, strokeWidth = 3.dp)
+                            } else {
+                                Icon(
+                                    if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
+                                    modifier = Modifier.size(40.dp),
+                                )
+                            }
+                        }
+                        IconButton(onClick = player::next, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.next), tint = colors.onBackground, modifier = Modifier.size(36.dp))
+                        }
+                        if (!track.isLive) {
+                            IconButton(onClick = player::cycleRepeat) {
+                                Icon(
+                                    if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                    contentDescription = stringResource(R.string.repeat),
+                                    tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) colors.primary else colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (track.isVideo) {
+                            IconButton(onClick = player::stop) {
+                                Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop), tint = colors.onSurfaceVariant)
+                            }
+                        }
+                    }
+
+                }
+
+                if (!track.isVideo) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        IconButton(onClick = { audioPanel = AudioPlayerPanel.EQUALIZER }) {
+                            Icon(Icons.Rounded.Equalizer, stringResource(R.string.equalizer))
+                        }
+                        if (!track.isLive && renderPlayer != null) {
+                            IconButton(onClick = { audioPanel = AudioPlayerPanel.SPEED }) {
+                                Icon(Icons.Rounded.Speed, stringResource(Media3UiR.string.exo_controls_playback_speed))
+                            }
+                        }
+                        if (track.source == SourceType.LOCAL) {
+                            IconButton(onClick = { audioPanel = AudioPlayerPanel.LYRICS }) {
+                                Icon(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics))
+                            }
+                        }
+                        if (shareUri != null) {
+                            IconButton(onClick = { sharePlaybackFile(context, shareUri) }) {
+                                Icon(Icons.Rounded.Share, stringResource(R.string.player_share_file))
+                            }
+                        }
+                        IconButton(onClick = { audioPanel = AudioPlayerPanel.DETAILS }) {
+                            Icon(Icons.Rounded.Info, stringResource(R.string.player_details))
+                        }
+                        IconButton(onClick = { showQueue = true }, enabled = queue.titles.isNotEmpty()) {
+                            Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.playback_queue))
+                        }
+                    }
+                }
+
+                if (track.isVideo && queue.titles.size > 1) {
+                    TextButton(onClick = { showQueue = true }) {
+                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.live), color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.playback_queue))
                     }
-                } else {
-                    val duration = state.durationMs.coerceAtLeast(1L).toFloat()
-                    Slider(
-                        value = if (dragging) dragValue else state.positionMs.toFloat().coerceIn(0f, duration),
-                        onValueChange = { dragging = true; dragValue = it },
-                        onValueChangeFinished = {
-                            player.seekTo(dragValue.toLong())
-                            dragging = false
-                        },
-                        valueRange = 0f..duration,
+                }
+
+                if (state.error != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        stringResource(R.string.playback_error),
+                        color = colors.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatTime(if (dragging) dragValue.toLong() else state.positionMs), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                        Text(formatTime(state.durationMs), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (!track.isLive) {
-                        IconButton(onClick = player::toggleShuffle) {
-                            Icon(
-                                Icons.Rounded.Shuffle,
-                                contentDescription = stringResource(R.string.shuffle),
-                                tint = if (state.shuffle) colors.primary else colors.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    IconButton(onClick = player::previous, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.previous), tint = colors.onBackground, modifier = Modifier.size(36.dp))
-                    }
-                    FilledIconButton(onClick = player::toggle, modifier = Modifier.size(60.dp)) {
-                        if (state.isBuffering) {
-                            CircularProgressIndicator(Modifier.size(32.dp), color = colors.onPrimary, strokeWidth = 3.dp)
-                        } else {
-                            Icon(
-                                if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                                modifier = Modifier.size(40.dp),
-                            )
-                        }
-                    }
-                    IconButton(onClick = player::next, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.next), tint = colors.onBackground, modifier = Modifier.size(36.dp))
-                    }
-                    if (!track.isLive) {
-                        IconButton(onClick = player::cycleRepeat) {
-                            Icon(
-                                if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                contentDescription = stringResource(R.string.repeat),
-                                tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) colors.primary else colors.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (track.isVideo) {
-                        IconButton(onClick = player::stop) {
-                            Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop), tint = colors.onSurfaceVariant)
+                    if (track.source == SourceType.YOUTUBE) {
+                        TextButton(
+                            onClick = {
+                                val videoId = track.id.removePrefix("yt:")
+                                context.startActivity(
+                                    Intent(context, YouTubeFallbackActivity::class.java)
+                                        .putExtra(YouTubeFallbackActivity.EXTRA_VIDEO_ID, videoId),
+                                )
+                            },
+                        ) {
+                            Text(stringResource(R.string.open_youtube_official))
                         }
                     }
                 }
-
+                Spacer(Modifier.height(8.dp))
             }
-
-            if (!track.isVideo) {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IconButton(onClick = { audioPanel = AudioPlayerPanel.EQUALIZER }) {
-                        Icon(Icons.Rounded.Equalizer, stringResource(R.string.equalizer))
-                    }
-                    if (!track.isLive && renderPlayer != null) {
-                        IconButton(onClick = { audioPanel = AudioPlayerPanel.SPEED }) {
-                            Icon(Icons.Rounded.Speed, stringResource(Media3UiR.string.exo_controls_playback_speed))
-                        }
-                    }
-                    if (track.source == SourceType.LOCAL) {
-                        IconButton(onClick = { audioPanel = AudioPlayerPanel.LYRICS }) {
-                            Icon(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics))
-                        }
-                    }
-                    if (shareUri != null) {
-                        IconButton(onClick = { sharePlaybackFile(context, shareUri) }) {
-                            Icon(Icons.Rounded.Share, stringResource(R.string.player_share_file))
-                        }
-                    }
-                    IconButton(onClick = { audioPanel = AudioPlayerPanel.DETAILS }) {
-                        Icon(Icons.Rounded.Info, stringResource(R.string.player_details))
-                    }
-                    IconButton(onClick = { showQueue = true }, enabled = queue.titles.isNotEmpty()) {
-                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.playback_queue))
-                    }
-                }
-            }
-
-            if ((track.isVideo && queue.titles.size > 1) || (track.source == SourceType.LOCAL &&
-                    state.durationMs >= com.mawja.player.playback.MIN_RESUME_DURATION_MS)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (track.isVideo && queue.titles.size > 1) {
-                        TextButton(onClick = { showQueue = true }) {
-                            Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.playback_queue))
-                        }
-                    }
-                    if (track.source == SourceType.LOCAL && state.durationMs >= com.mawja.player.playback.MIN_RESUME_DURATION_MS) {
-                        TextButton(onClick = { player.seekTo(0) }) {
-                            Text(stringResource(R.string.playback_start_over))
-                        }
-                    }
-                }
-            }
-
-            if (state.error != null) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    stringResource(R.string.playback_error),
-                    color = colors.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
-                if (track.source == SourceType.YOUTUBE) {
-                    TextButton(
-                        onClick = {
-                            val videoId = track.id.removePrefix("yt:")
-                            context.startActivity(
-                                Intent(context, YouTubeFallbackActivity::class.java)
-                                    .putExtra(YouTubeFallbackActivity.EXTRA_VIDEO_ID, videoId),
-                            )
-                        },
-                    ) {
-                        Text(stringResource(R.string.open_youtube_official))
-                    }
-                }
-            }
-            Spacer(Modifier.height(24.dp))
         }
     }
 

@@ -1,3 +1,7 @@
+# Player spacing follow-up — 2026-12-08
+
+Reduced the gaps marked in the device screenshots around artwork, metadata, timeline and transport. The player header stays pinned while content scrolls, and the audio cover adapts to the available viewport. Restart is a labeled icon next to the header controls for eligible local media. Verification includes the pinned header and seeking a long local clip back to zero.
+
 # Audio player refresh — 2026-12-08
 
 Reviewed the supplied reference recording, including playback, sharing, LRC lyrics, queue and equalizer screens. Mawja's audio player now uses wider artwork and a dedicated tool row, with playback speed, system file sharing for local content URIs, track details, timed LRC import, and a queue that opens at the current item. The equalizer adds Rock, Pop, Off and one saved custom preset with five frequency regions and loudness. Video fullscreen and image adjustment remain on their existing path. The reference also showed add-to-playlist and album/artist shortcuts, which are outside this player change. The [Android 15 trial](https://github.com/alrasby/mawja/actions/runs/48064548827) passed audio tool navigation, equalizer preset selection, opening the LRC panel, queue, Android sharing, and video regressions. The [APK and checksum](https://github.com/alrasby/mawja/actions/runs/48064548827/artifacts/16168998206) were verified. Actual LRC import and physical audio-effect output were not measured.

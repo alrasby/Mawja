@@ -122,7 +122,7 @@ def verify_audio_player():
     fixture = out/(title+'.wav')
     with wave.open(str(fixture), 'wb') as audio:
         audio.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
-        audio.writeframes(bytes(8000*2*30))
+        audio.writeframes(bytes(8000*2*360))
     remote = '/sdcard/Music/'+fixture.name
     adb('push',str(fixture),remote)
     adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+remote)
@@ -138,8 +138,16 @@ def verify_audio_player():
         'android.intent.action.VIEW','-d','content://media/external/audio/media/'+media_id[1],
         '-t','audio/wav','--grant-read-uri-permission')
     find(title,tap=True,bottommost=True)
-    tap_playback('Pause')
+    width,height = screen_size()
+    restart_before = find('Start over')
+    assert not restart_before.get('text'), 'Restart should be an icon'
+    assert bounds(restart_before)[1] < height//5
     screenshot('audio-player')
+    tap_playback('Pause')
+    assert position() > 0
+    assert bounds(find('Start over')) == bounds(restart_before), 'Player header moved when scrolling'
+    find('Start over',tap=True)
+    assert position() < 1000, 'Restart did not return to the beginning'
     find('Equalizer',tap=True)
     find('Bass',tap=True)
     width,height = screen_size()
