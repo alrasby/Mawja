@@ -23,7 +23,16 @@ def is_playing_dump(sessions):
 try:
     subprocess.run(["python","scripts/ui-refinement-smoke.py"],check=True)
     news=find("News",tap=True);_,y1,_,y2=bounds(news);y=(y1+y2)//2
-    find("English",tap=True)
+    # The News filter starts at All languages when following the system language.
+    language_filters = {"English", "All languages"}
+    for _ in range(6):
+        language_filter = next((n.get("text") for n in nodes() if n.get("text") in language_filters), None)
+        if language_filter:
+            find(language_filter,tap=True)
+            break
+        time.sleep(.5)
+    else:
+        raise AssertionError("Missing News language filter")
     find("Search",tap=True);adb("shell","input","text","Arabic")
     find("Arabic · العربية",tap=True)
     find("All countries",tap=True)
