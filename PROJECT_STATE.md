@@ -1,3 +1,7 @@
+# Official release 1.0.1 (61)
+
+The signed Google Play AAB for com.mawja.player passed [CI 50107751601](https://github.com/alrasby/mawja/actions/runs/50107751601) on source ab11bd27c393643c7f49637a937aeb628018340d. The upload certificate matches build 60. The emulator retained the seeded preference during the signed upgrade from build 58 and passed playback checks. [The AAB is in the Mawja Drive folder](https://drive.google.com/file/d/1i7z1BWl-3TOjaj38JCVsKxUTwG4TJn5I/view?usp=drivesdk). SHA-256: 8ff8a43cc3bfcff0d5c2e29624da31c7fd84e11b96a5d5e8160beea4b0838c95. Play Console acceptance and physical device verification are pending.
+
 # Player spacing follow-up — 2026-12-08
 
 Reduced the gaps marked in the device screenshots around artwork, metadata, timeline and transport. The player header stays pinned while content scrolls, and the audio cover adapts to the available viewport. Restart is a labeled icon next to the header controls for eligible local media. The [Android 15 trial](https://github.com/alrasby/mawja/actions/runs/48069535154) passed the pinned-header check, seeking a long local clip back to zero, audio tool smoke, and portrait/landscape fullscreen tests. The [trial APK checksum](https://github.com/alrasby/mawja/actions/runs/48069535154/artifacts/16173545742) was verified. The revised layout has not been verified on the physical Samsung device.
