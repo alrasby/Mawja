@@ -18,6 +18,11 @@ def source_checked(label):
     for n in ui():
         if n.get('checkable')=='true' and any(label in (c.get('text'),c.get('content-desc')) for c in n.iter('node')):return n.get('checked')=='true'
     raise AssertionError('Source switch missing: '+label)
+def assert_favorite():
+    labels=[n.get('text') for n in ui()]
+    start=labels.index('Favorites')
+    end=labels.index('My stations') if 'My stations' in labels else len(labels)
+    assert 'MawjaAudit' in labels[start+1:end], 'Saved favorite missing'
 def tap(label):
     for n in ui():
         if label in (n.get('text'),n.get('content-desc')):
@@ -29,6 +34,8 @@ if stage=='baseline':
     assert source_checked('Audius');tap('Audius');assert not source_checked('Audius')
 else:
     assert not source_checked('Audius'),'Update lost saved source preference'
+if stage=='updated':
+    tap('Library');assert_favorite();tap('Home')
 (root/'upgrade-preference.txt').write_text('PASS: saved Audius source state '+('seeded' if stage=='baseline' else 'preserved across signed APK update'))
 adb('shell','dumpsys','batterystats','--reset');adb('logcat','-c')
 time.sleep(5);snapshot('idle')
@@ -47,13 +54,16 @@ for _ in range(15):
     if m:media='content://media/external/audio/media/'+m[1];break
     time.sleep(1)
 assert media,'Generated audio not indexed'
-for perm in ['READ_MEDIA_AUDIO','READ_MEDIA_VIDEO','ACCESS_COARSE_LOCATION']:
+for perm in ['READ_MEDIA_AUDIO','READ_MEDIA_VIDEO']:
     adb('shell','pm','grant',package,'android.permission.'+perm)
 adb('shell','am','start','-W','-n',component,'-a','android.intent.action.VIEW','-d',media,'-t','audio/wav','--grant-read-uri-permission')
 for _ in range(15):
     if playing():break
     time.sleep(1)
 assert playing(),'Local playback did not start'
+if stage=='baseline':
+    tap('MawjaAudit');tap('Favorite');tap('Close')
+    tap('Library');assert_favorite();tap('Home')
 snapshot('playing')
 adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(60 if stage=='baseline' else 180)
 assert playing(),'Native audio stopped in background';snapshot('background')
@@ -71,7 +81,7 @@ assert playing(),'Local playback affected by network loss'
 adb('shell','svc','wifi','enable');adb('shell','svc','data','enable')
 adb('shell','cmd','media_session','dispatch','stop');time.sleep(2)
 # Permission revocation may kill the process; reopening must remain safe.
-for perm in ['READ_MEDIA_AUDIO','READ_MEDIA_VIDEO','ACCESS_COARSE_LOCATION']:
+for perm in ['READ_MEDIA_AUDIO','READ_MEDIA_VIDEO']:
     adb('shell','pm','revoke',package,'android.permission.'+perm)
 launch();snapshot('revoked')
 assert any(n.get('text')=='Home' for n in ui()),'UI unusable after permission revocation'

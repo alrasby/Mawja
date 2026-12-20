@@ -1,7 +1,6 @@
 package com.mawja.player.playback
 
 import android.annotation.SuppressLint
-import android.Manifest
 import android.app.SearchManager
 import android.content.pm.PackageManager
 import android.media.audiofx.Equalizer
@@ -14,10 +13,7 @@ import kotlinx.coroutines.flow.conflate
 import androidx.media3.common.PlaybackException
 import android.net.Uri
 import android.os.Bundle
-import android.location.LocationManager
-import android.telephony.TelephonyManager
 import android.util.Log
-import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -656,26 +652,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun localRadioItems(): List<MediaItem> {
-        val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val manager = getSystemService(LocationManager::class.java)
-        val location = if (hasLocation && manager != null) {
-            listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-                .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
-                .filter { System.currentTimeMillis() - it.time in 0L..21_600_000L }
-                .maxByOrNull { it.time }
-        } else null
-        val locationCountry = location?.let {
-            appContainer.radio.countryCodeFor(it.latitude, it.longitude)
-        }
-        val networkCountry = runCatching {
-            getSystemService(TelephonyManager::class.java)?.networkCountryIso
-        }.getOrNull()?.uppercase(Locale.ROOT)?.takeIf { it.matches(Regex("[A-Z]{2}")) }
-        val country = locationCountry ?: networkCountry
+        val country = appContainer.radioCountry(appContainer.preferences.radioOption("local_country"))
         val stations = if (country == null) emptyList() else appContainer.radio.stations(
-            RadioFilters.local,
-            location?.latitude?.takeIf { locationCountry != null },
-            location?.longitude?.takeIf { locationCountry != null },
-            country,
+            RadioFilters.local, countryCode = country,
         )
         return if (stations.isEmpty()) {
             listOf(browseItem(RADIO_WORLD, "World", MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS))

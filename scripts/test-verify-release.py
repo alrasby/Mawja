@@ -11,12 +11,12 @@ class ReleaseVerificationTest(unittest.TestCase):
             for path in ["app/build/outputs/apk/release/app-release.apk","app/build/outputs/bundle/release/app-release.aab"]:
                 f=p/path;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(b"artifact")
             r=p/"release-report"
-            (r/"permissions.txt").write_text("uses-permission: android.permission.ACCESS_COARSE_LOCATION")
+            (r/"permissions.txt").write_text("uses-permission: android.permission.INTERNET")
             (r/"apk-badging.txt").write_text("package: name='com.mawja.player' versionCode='47' versionName='1.0.0'")
             (r/"apk-signature.txt").write_text("Signer #1 certificate SHA-256 digest: "+digest)
             (r/"bundle-certificate.txt").write_text("SHA256: "+":".join(digest[i:i+2] for i in range(0,len(digest),2)))
             (r/"bundle-signature.txt").write_text("jar verified.")
-            (r/"bundle-manifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mawja.player" android:versionCode="47"><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application android:debuggable="false" android:allowBackup="false" android:usesCleartextTraffic="false"><meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/><service android:name=".playback.PlaybackService" android:exported="true"><intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter></service></application></manifest>')
+            (r/"bundle-manifest.xml").write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mawja.player" android:versionCode="47"><uses-permission android:name="android.permission.INTERNET"/><application android:debuggable="false" android:allowBackup="false" android:usesCleartextTraffic="false"><meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/><service android:name=".playback.PlaybackService" android:exported="true"><intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter></service></application></manifest>')
             if change:change(r)
             result=subprocess.run([sys.executable,str(SCRIPT),str(p/"cert.der")],cwd=p,capture_output=True,text=True)
             return result.returncode
@@ -31,8 +31,19 @@ class ReleaseVerificationTest(unittest.TestCase):
         self.assertNotEqual(0,self.run_check(lambda r:(r/"permissions.txt").write_text((r/"permissions.txt").read_text()+"\nuses-permission: android.permission.ACCESS_FINE_LOCATION")))
     def test_rejects_precise_location_in_bundle(self):
         self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("<application", '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><application'))))
-    def test_rejects_missing_approximate_location(self):
-        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("android.permission.ACCESS_COARSE_LOCATION","removed.permission"))))
+    def test_rejects_incomplete_permission_dump(self):
+        self.assertNotEqual(0,self.run_check(lambda r:(r/"bundle-manifest.xml").write_text((r/"bundle-manifest.xml").read_text().replace("android.permission.INTERNET","removed.permission"))))
+    def test_rejects_background_and_approximate_location_in_both_outputs(self):
+        for permission in ("ACCESS_BACKGROUND_LOCATION", "ACCESS_COARSE_LOCATION"):
+            def add_to_apk(report):
+                path = report / "permissions.txt"
+                path.write_text(path.read_text() + "\nuses-permission: android.permission." + permission)
+            def add_to_bundle(report):
+                path = report / "bundle-manifest.xml"
+                path.write_text(path.read_text().replace("<application", f'<uses-permission-sdk-23 android:name="android.permission.{permission}"/><application'))
+            self.assertNotEqual(0, self.run_check(add_to_apk))
+            self.assertNotEqual(0, self.run_check(add_to_bundle))
+
     def test_accepts_modern_v2_signer(self):
         def modern(r):
             p=r/"apk-signature.txt"

@@ -1,3 +1,7 @@
+# Release 62 compliance and verification
+
+Build 62 is based on signed build 61. It replaces permission-based location with country hints and manual selection, adds native checks and tracks release acceptance in [RELEASE_62.md](docs/RELEASE_62.md).
+
 # Official release 1.0.1 (61)
 
 The signed Google Play AAB for com.mawja.player passed [CI 50107751601](https://github.com/alrasby/mawja/actions/runs/50107751601) on source ab11bd27c393643c7f49637a937aeb628018340d. The upload certificate matches build 60. The emulator retained the seeded preference during the signed upgrade from build 58 and passed playback checks. [The AAB is in the Mawja Drive folder](https://drive.google.com/file/d/1i7z1BWl-3TOjaj38JCVsKxUTwG4TJn5I/view?usp=drivesdk). SHA-256: 8ff8a43cc3bfcff0d5c2e29624da31c7fd84e11b96a5d5e8160beea4b0838c95. Play Console acceptance and physical device verification are pending.

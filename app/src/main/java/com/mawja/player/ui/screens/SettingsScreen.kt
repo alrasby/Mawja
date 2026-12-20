@@ -5,9 +5,6 @@ import android.content.Intent
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.mawja.player.playback.PlaybackDiagnostics
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.background
 import com.mawja.player.data.youtube.RegionResolver
@@ -144,9 +141,7 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
     var showYoutubeCountries by remember { mutableStateOf(false) }
     var showYoutubeLanguages by remember { mutableStateOf(false) }
     var showYoutubeTopics by remember { mutableStateOf(false) }
-    var locationRefresh by remember { mutableStateOf(0) }
     var resolvedRegion by remember { mutableStateOf<YouTubeRegion?>(null) }
-    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { locationRefresh++ }
     val locale = context.resources.configuration.locales[0]
     val autoLabel = stringResource(R.string.youtube_auto_content)
     val youtubeCountries = listOf(LanguageOption("", autoLabel)) + remember(locale) {
@@ -161,7 +156,7 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
         LanguageOption("quran", stringResource(R.string.filter_quran)),
         LanguageOption("podcasts", stringResource(R.string.youtube_podcasts)),
     )
-    LaunchedEffect(section, youtubeCountry, youtubeLanguage, language, locationRefresh) {
+    LaunchedEffect(section, youtubeCountry, youtubeLanguage, language) {
         if (section != "online") return@LaunchedEffect
         resolvedRegion = RegionResolver.resolve(context)
     }
@@ -329,11 +324,7 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (youtubeCountry.isEmpty()) {
-            TextButton(onClick = { locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) {
-                Text(stringResource(R.string.radio_use_location))
-            }
-        }
+
 
                 }
                 "playback" -> {

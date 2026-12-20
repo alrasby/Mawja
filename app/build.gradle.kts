@@ -38,8 +38,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 37
-        versionCode = 61
-        versionName = "1.0.1"
+        versionCode = 62
+        versionName = "1.0.2"
         buildConfigField("String", "AUDIUS_API_KEY", "\"$audiusKey\"")
         buildConfigField("String", "YOUTUBE_DATA_API_KEY", "\"$youtubeDataApiKey\"")
         buildConfigField("String", "YOUTUBE_PLAYER_BASE_URL", "\"$youtubePlayerBaseUrl\"")
@@ -67,6 +67,7 @@ android {
             buildConfigField("String", "YOUTUBE_DATA_API_KEY", "\"\"")
         }
         release {
+            ndk { debugSymbolLevel = "FULL" }
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = if (releaseSigningReady) signingConfigs.getByName("releaseUpload")

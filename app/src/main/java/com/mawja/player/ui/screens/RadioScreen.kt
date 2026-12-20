@@ -1,9 +1,5 @@
 package com.mawja.player.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,14 +19,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mawja.player.R
 import com.mawja.player.data.radio.RadioFilters
-import com.mawja.player.data.radio.readRadioLocation
 import com.mawja.player.ui.*
 import java.util.Locale
 
@@ -46,37 +38,11 @@ fun RadioScreen() {
     val languages by vm.languages.collectAsStateWithLifecycle()
     val country by vm.country.collectAsStateWithLifecycle()
     val language by vm.language.collectAsStateWithLifecycle()
-    val locationCountry by vm.locationCountry.collectAsStateWithLifecycle()
+    val automaticCountry by vm.automaticCountry.collectAsStateWithLifecycle()
     val manualCountry by vm.localCountry.collectAsStateWithLifecycle()
-    val localCountry = manualCountry ?: locationCountry
+    val localCountry = manualCountry ?: automaticCountry
     val displayMode by container.preferences.fileDisplayMode.collectAsStateWithLifecycle()
-    val permissions = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
-    fun hasLocation() = permissions.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-    var granted by remember { mutableStateOf(hasLocation()) }
-    var locationRequest by remember { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf<String?>(null) }
-    var locating by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        granted = hasLocation()
-        locationRequest++
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        granted = hasLocation()
-        locationRequest++
-    }
-    fun useLocation() {
-        vm.selectLocalCountry(null)
-        if (granted) locationRequest++ else launcher.launch(permissions)
-    }
-    LaunchedEffect(granted, locationRequest, isLocal, manualCountry) {
-        if (!isLocal || manualCountry != null) return@LaunchedEffect
-        locating = granted
-        try {
-            vm.setLocalLocation(if (granted) readRadioLocation(context) else null)
-        } finally {
-            locating = false
-        }
-    }
     val locale = context.resources.configuration.locales[0]
     val countryCollator = remember(locale) { java.text.Collator.getInstance(locale) }
     val countryOptions = countries.map { item ->
@@ -96,7 +62,7 @@ fun RadioScreen() {
         if (isLocal) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = ::useLocation, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.radio_use_location)) }
+                OutlinedButton(onClick = { vm.selectLocalCountry(null) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.radio_auto_country)) }
                 OutlinedButton(onClick = { picker = "local" }, modifier = Modifier.weight(1f)) {
                     Text(localCountry?.let { Locale("", it).getDisplayCountry(locale) }
                         ?: stringResource(R.string.radio_choose_country_short), maxLines = 2)
@@ -111,9 +77,8 @@ fun RadioScreen() {
             }
         }
         when {
-            isLocal && locating && localCountry == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            isLocal && (localCountry == null || (!granted && manualCountry == null)) ->
-                MessageState(stringResource(R.string.radio_choose_location))
+            isLocal && localCountry == null ->
+                MessageState(stringResource(R.string.radio_country_required))
             else -> RadioCardGrid(
                 state = state, emptyText = stringResource(R.string.empty_stations), onRetry = vm::load,
                 modifier = Modifier.weight(1f).fadeTopEdge(), displayMode = displayMode,
@@ -127,7 +92,7 @@ fun RadioScreen() {
         RadioOptionDialog(
             title = stringResource(if (isCountryPicker) R.string.choose_world_country else R.string.radio_language),
             allLabel = when {
-                isLocalPicker -> stringResource(R.string.radio_use_location)
+                isLocalPicker -> stringResource(R.string.radio_auto_country)
                 isCountryPicker -> allCountries
                 else -> stringResource(R.string.radio_all_languages)
             },
@@ -139,7 +104,6 @@ fun RadioScreen() {
             },
             onSelect = { value ->
                 when {
-                    isLocalPicker && value == null -> useLocation()
                     isLocalPicker -> vm.selectLocalCountry(value)
                     isCountryPicker -> vm.selectCountry(value)
                     else -> vm.selectLanguage(value)

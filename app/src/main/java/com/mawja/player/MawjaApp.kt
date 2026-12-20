@@ -61,6 +61,9 @@ class AppContainer(app: Application) {
     val library = LibraryStore(app)
     val preferences = PreferencesStore(app)
     val radio = RadioRepository(app, http)
+    internal fun radioCountry(manual: String?) = com.mawja.player.data.resolveRadioCountry(
+        manual, com.mawja.player.data.deviceCountryHints(app),
+    )
     val audius = AudiusApi(http)
     val youtubeData = YouTubeDataApi(app, http, BuildConfig.YOUTUBE_DATA_API_KEY)
     val local = LocalMusicRepository(app)

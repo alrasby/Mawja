@@ -50,11 +50,10 @@ class RadioVm(private val c: AppContainer) : ViewModel() {
     val languages = MutableStateFlow<List<com.mawja.player.data.radio.RadioRepository.RadioLanguage>>(emptyList())
     val country = MutableStateFlow<String?>(null)
     val language = MutableStateFlow<String?>(null)
-    val locationCountry = MutableStateFlow<String?>(null)
+    val automaticCountry = MutableStateFlow(c.radioCountry(null))
     val localCountry = MutableStateFlow(
         c.preferences.radioOption("local_country").takeIf { it in com.mawja.player.data.radio.radioCountryCodes }
     )
-    private var localLocation: Pair<Double, Double>? = null
     private var job: Job? = null
 
     init {
@@ -102,27 +101,22 @@ class RadioVm(private val c: AppContainer) : ViewModel() {
         load()
     }
 
-    suspend fun setLocalLocation(location: android.location.Location?) {
-        val resolved = location?.let { c.radio.countryCodeFor(it.latitude, it.longitude) }
-        localLocation = if (location != null && resolved != null) location.latitude to location.longitude else null
-        locationCountry.value = resolved
-        if (filter.value.id == RadioFilters.local.id && localCountry.value == null) load()
-    }
-
     fun load() {
         job?.cancel()
         val f = filter.value
-        val chosenCountry = com.mawja.player.data.radio.radioBrowseCountry(f.id == RadioFilters.local.id, country.value, localCountry.value ?: locationCountry.value)
+        if (f.id == RadioFilters.local.id) automaticCountry.value = c.radioCountry(null)
+        val chosenCountry = com.mawja.player.data.radio.radioBrowseCountry(
+            f.id == RadioFilters.local.id, country.value, localCountry.value ?: automaticCountry.value,
+        )
         if (f.id == RadioFilters.local.id && chosenCountry == null) {
             state.value = ListState()
             return
         }
         val chosenLanguage = language.value.takeUnless { f.id == RadioFilters.local.id }
-        val coordinates = localLocation?.takeIf { f.id == RadioFilters.local.id && localCountry.value == null }
         job = viewModelScope.launch {
             state.value = ListState(loading = true)
             state.value = try {
-                ListState(items = c.radio.stations(f, coordinates?.first, coordinates?.second, chosenCountry, chosenLanguage))
+                ListState(items = c.radio.stations(f, countryCode = chosenCountry, language = chosenLanguage))
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { ListState(error = "radio") }
         }
