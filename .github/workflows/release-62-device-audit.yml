@@ -1,0 +1,48 @@
+name: Mawja 62 signed device audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50107751601
+          name: Mawja-release
+          path: baseline-apk
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50584793483
+          name: Mawja-release-candidate
+          path: updated-apk
+          github-token: ${{ github.token }}
+      - name: Enable KVM and verify build 62 bytes
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          printf '%s\n' 'ab44b8de66046a34460c6a971842ca1133319e16def859034c200dfc077af7ba  updated-apk/app-release.apk' | sha256sum --check
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install baseline-apk/*.apk
+            python scripts/audit-cpu.py baseline
+            python scripts/audit-player-timing.py baseline
+            adb install -r updated-apk/*.apk
+            python scripts/audit-cpu.py updated
+            python scripts/audit-player-timing.py updated
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Mawja-62-performance-and-accessibility
+          path: cpu-report/
