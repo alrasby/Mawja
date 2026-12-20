@@ -45,7 +45,7 @@ class MawjaApp : Application(), ImageLoaderFactory {
     }
 }
 
-class AppContainer(app: Application) {
+class AppContainer(private val app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val http: OkHttpClient = OkHttpClient.Builder()
