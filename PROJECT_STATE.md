@@ -1,3 +1,11 @@
+# Build 62 maintenance
+
+The annotated tag [v1.0.2-build62](https://github.com/alrasby/Mawja/tree/v1.0.2-build62) points to the source of the delivered production and Trial builds, `a71f66e2d4bc4f5c61b1b6db5bc94b3f99cde582`. The maintenance revision `ac77b4b5a34ec7445ebdf1221d022df8a6ed9166` upgrades and pins six Actions to Node.js 24 versions. Debug, Trial and signed release outputs carry SHA-256 checksums and provenance with the source revision and run attempt. The binary artifacts are retained for 90 days in GitHub Actions.
+
+A restore-tested source snapshot and Git history bundle with an expired radio URL token redacted were saved before maintenance. A separate patch preserves the older worktree's local edits. The original upstream history and the release tag retain their original object IDs.
+
+The clean [Trial run](https://github.com/alrasby/Mawja/actions/runs/50739713509) passed. The [signed rebuild](https://github.com/alrasby/Mawja/actions/runs/50739699153) reused the verified upload certificate and passed the signed upgrade and playback tests. The APK and AAB contain the same application entries as the delivered build, with differences confined to embedded source revision metadata and AAB signature entries. The updated download action still emits an upstream Node `DEP0005` message. Gradle and Kotlin deprecation diagnostics remain visible.
+
 # Release 62 compliance and verification
 
 Build 62 is based on signed build 61. It replaces permission-based location with country hints and manual selection, adds native checks and tracks release acceptance in [RELEASE_62.md](docs/RELEASE_62.md).
