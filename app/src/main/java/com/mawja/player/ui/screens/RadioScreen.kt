@@ -47,7 +47,7 @@ fun RadioScreen() {
     val countryCollator = remember(locale) { java.text.Collator.getInstance(locale) }
     val countryOptions = countries.map { item ->
         item.iso_3166_1 to (countryFlag(item.iso_3166_1) + " " +
-            Locale("", item.iso_3166_1).getDisplayCountry(locale).ifBlank { item.name })
+            Locale.forLanguageTag("und-${item.iso_3166_1}").getDisplayCountry(locale).ifBlank { item.name })
     }.sortedWith { first, second -> countryCollator.compare(first.second.substringAfter(' '), second.second.substringAfter(' ')) }
     val allCountries = stringResource(R.string.radio_all_countries)
     val countryLabel = countryOptions.firstOrNull { it.first == country }?.second ?: allCountries
@@ -64,7 +64,7 @@ fun RadioScreen() {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { vm.selectLocalCountry(null) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.radio_auto_country)) }
                 OutlinedButton(onClick = { picker = "local" }, modifier = Modifier.weight(1f)) {
-                    Text(localCountry?.let { Locale("", it).getDisplayCountry(locale) }
+                    Text(localCountry?.let { Locale.forLanguageTag("und-$it").getDisplayCountry(locale) }
                         ?: stringResource(R.string.radio_choose_country_short), maxLines = 2)
                 }
             }

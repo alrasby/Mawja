@@ -121,6 +121,10 @@ class HomeHeroRegressionTest {
                     while (!node.isCheckable && node.parent != null) node = node.parent
                     assertTrue("Independent switch semantics", node.isCheckable)
                     node.refresh()
+                    if (android.os.Build.VERSION.SDK_INT >= 36) {
+                        return node.checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
+                    }
+                    @Suppress("DEPRECATION")
                     return node.isChecked
                 }
                 fun assertStates(expected: List<Boolean>) {

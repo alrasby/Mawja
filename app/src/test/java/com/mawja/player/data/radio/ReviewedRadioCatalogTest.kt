@@ -55,7 +55,7 @@ class ReviewedRadioCatalogTest {
         assertEquals(setOf("arabic", "english"), options.map { it.first }.toSet())
         assertTrue(options.all { it.first.isNotBlank() && it.second.isNotBlank() })
         assertTrue(options.single { it.first == "arabic" }.second.contains("العربية"))
-        assertTrue(radioLanguageLabel("arabic", java.util.Locale("ar")).contains("العربية"))
+        assertTrue(radioLanguageLabel("arabic", java.util.Locale.forLanguageTag("ar")).contains("العربية"))
         assertNull(selectedRadioLanguage(" "))
         assertNull(selectedRadioLanguage("invalid-old-language"))
         assertEquals("arabic", selectedRadioLanguage(" AR "))

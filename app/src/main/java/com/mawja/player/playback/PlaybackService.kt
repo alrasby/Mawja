@@ -423,7 +423,8 @@ class PlaybackService : MediaLibraryService() {
             if (controller.uid != applicationInfo.uid && !controller.isTrusted && !isAndroidAuto) {
                 return MediaSession.ConnectionResult.reject()
             }
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder()
+                .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
                 .setAvailableSessionCommands(
                     MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                         .add(rewindCommand)

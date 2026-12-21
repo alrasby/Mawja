@@ -63,7 +63,7 @@ internal data class ReviewedRadioStation(
 
     fun track(tvAudioLabel: String = "TV broadcast audio") = Track(
         id = "radio:official-$id", source = SourceType.RADIO, title = name,
-        subtitle = listOf(if (isTvAudio) tvAudioLabel else "", Locale("", countryCode).displayCountry, city, language).filter { it.isNotBlank() }.joinToString(" • "),
+        subtitle = listOf(if (isTvAudio) tvAudioLabel else "", Locale.forLanguageTag("und-$countryCode").displayCountry, city, language).filter { it.isNotBlank() }.joinToString(" • "),
         streamUrl = streamUrl, isLive = true,
     )
 }

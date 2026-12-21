@@ -19,7 +19,7 @@ internal fun discoveryQuery(region: YouTubeRegion, topic: String): String {
         "podcasts" -> if (locale.language == "ar") "بودكاست" else "podcast"
         else -> if (locale.language == "ar") "موسيقى أغاني" else "music songs"
     }
-    val country = region.countryCode.takeIf { it.isNotEmpty() }?.let { Locale("", it).getDisplayCountry(locale) }
+    val country = region.countryCode.takeIf { it.isNotEmpty() }?.let { Locale.forLanguageTag("und-$it").getDisplayCountry(locale) }
     val language = locale.getDisplayLanguage(Locale.ENGLISH)
     return listOfNotNull(category, country, language).joinToString(" ")
 }

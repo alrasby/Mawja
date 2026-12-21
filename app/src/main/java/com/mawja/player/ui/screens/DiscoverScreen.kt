@@ -161,7 +161,7 @@ private fun EpisodeRow(track: Track, current: Boolean, playing: Boolean, positio
             }
         }
         if (current && duration > 0) LinearProgressIndicator(
-            progress = (position.toFloat() / duration).coerceIn(0f, 1f),
+            progress = { (position.toFloat() / duration).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
     }

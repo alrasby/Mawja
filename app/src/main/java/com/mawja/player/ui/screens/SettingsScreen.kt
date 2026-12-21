@@ -145,10 +145,10 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
     val locale = context.resources.configuration.locales[0]
     val autoLabel = stringResource(R.string.youtube_auto_content)
     val youtubeCountries = listOf(LanguageOption("", autoLabel)) + remember(locale) {
-        Locale.getISOCountries().map { code -> LanguageOption(code, Locale("", code).getDisplayCountry(locale)) }.sortedBy { it.label }
+        Locale.getISOCountries().map { code -> LanguageOption(code, Locale.forLanguageTag("und-$code").getDisplayCountry(locale)) }.sortedBy { it.label }
     }
     val youtubeLanguages = listOf(LanguageOption("", autoLabel)) + remember(locale) {
-        Locale.getISOLanguages().map { code -> LanguageOption(code, Locale(code).getDisplayLanguage(locale)) }
+        Locale.getISOLanguages().map { code -> LanguageOption(code, Locale.forLanguageTag(code).getDisplayLanguage(locale)) }
             .filter { it.label.isNotBlank() }.sortedBy { it.label }
     }
     val youtubeTopics = listOf(
@@ -316,7 +316,7 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
             onClick = { showYoutubeTopics = true },
         )
         resolvedRegion?.let { region ->
-            val countryName = region.countryCode.takeIf { it.isNotEmpty() }?.let { Locale("", it).getDisplayCountry(locale) }
+            val countryName = region.countryCode.takeIf { it.isNotEmpty() }?.let { Locale.forLanguageTag("und-$it").getDisplayCountry(locale) }
                 ?: stringResource(R.string.youtube_country_unknown)
             Text(
                 stringResource(R.string.youtube_effective_region, countryName, Locale.forLanguageTag(region.language).getDisplayLanguage(locale)),

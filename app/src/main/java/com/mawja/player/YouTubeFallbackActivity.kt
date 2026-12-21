@@ -28,8 +28,7 @@ class YouTubeFallbackActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(false)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = Color.BLACK
-        window.navigationBarColor = Color.BLACK
+        if (Build.VERSION.SDK_INT < 35) setLegacySystemBarColors()
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
@@ -53,8 +52,6 @@ class YouTubeFallbackActivity : ComponentActivity() {
             settings.mediaPlaybackRequiresUserGesture = false
             settings.allowFileAccess = false
             settings.allowContentAccess = false
-            settings.allowFileAccessFromFileURLs = false
-            settings.allowUniversalAccessFromFileURLs = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 settings.safeBrowsingEnabled = true
             }
@@ -112,6 +109,12 @@ class YouTubeFallbackActivity : ComponentActivity() {
     override fun onPause() {
         webView?.onPause()
         super.onPause()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setLegacySystemBarColors() {
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
     }
 
     override fun onDestroy() {
