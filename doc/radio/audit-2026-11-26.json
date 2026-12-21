@@ -3718,7 +3718,7 @@
       "id": "047fcfb5-9e59-478e-9e6a-a006cc401868",
       "name": "Nogoum FM",
       "countryCode": "EG",
-      "streamUrl": "https://stream-159.zeno.fm/qb1zvsykm98uv?zt=eyJhbGciOiJIUzI1NiJ9.eyJzdHJlYW0iOiJxYjF6dnN5a205OHV2IiwiaG9zdCI6InN0cmVhbS0xNTkuemVuby5mbSIsInJ0dGwiOjUsImp0aSI6Ild2WTItbVhJU2Z5VlBEOHc3a2J1X0EiLCJpYXQiOjE3NzA5ODcyOTUsImV4cCI6MTc3MDk4NzM1NX0.ob8jdjoAgAzIcrxMk5b127wgaxpnJHEASSChnE5v5ro",
+      "streamUrl": "https://stream-159.zeno.fm/qb1zvsykm98uv?zt=REDACTED_EXPIRED_STREAM_TOKEN",
       "audit": {
         "status": "audio_verified",
         "http": 200,

@@ -1,0 +1,17 @@
+.gradle/
+**/build/
+.idea/
+.kotlin/
+local.properties
+*.iml
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.apk
+*.aab
+__pycache__/
+*.pyc
