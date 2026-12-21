@@ -1,3 +1,9 @@
+# Warning cleanup verification
+
+Revision `8ce5a77a2ba484d80c3d6aef2284d0ba17c72682` passed the clean [signed rebuild](https://github.com/alrasby/Mawja/actions/runs/50746740421) and [Trial rebuild](https://github.com/alrasby/Mawja/actions/runs/50746777405). Gradle 9.9.4, Android Gradle Plugin 9.5.3 and Kotlin 2.5.0 eliminated the investigated Gradle, compiler and manifest deprecations. GitHub verifies the artifact archive digest before a local extractor reads the single APK or AAB. The upstream Buffer deprecation did not appear in the new download logs. All variants verify that the assembled package has no location grants.
+
+The signed upgrade and playback checks passed. The signing certificate matched the existing upload key and the 16 KiB checks passed on the four supported ABIs. Java notices from Android signing and bundle tools and diagnostics from the emulator remain visible. Native symbol archives remain unavailable for the two pre-stripped AndroidX binaries. The official reference tag and previously delivered files retain their original revisions.
+
 # Build 62 maintenance
 
 The annotated tag [v1.0.2-build62](https://github.com/alrasby/Mawja/tree/v1.0.2-build62) points to the source of the delivered production and Trial builds, `a71f66e2d4bc4f5c61b1b6db5bc94b3f99cde582`. The maintenance revision `ac77b4b5a34ec7445ebdf1221d022df8a6ed9166` upgrades and pins six Actions to Node.js 24 versions. Debug, Trial and signed release outputs carry SHA-256 checksums and provenance with the source revision and run attempt. The binary artifacts are retained for 90 days in GitHub Actions.
