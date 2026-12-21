@@ -56,6 +56,15 @@ jobs:
           set -o pipefail
           gradle --warning-mode all testDebugUnitTest assembleDebug assembleDebugAndroidTest writeAuditDependencies --stacktrace
           unzip -p app/build/outputs/apk/debug/app-debug.apk assets/radio/country-boundaries.bin | cmp - app/src/main/assets/radio/country-boundaries.bin
+      - name: Check the debug APK for location permissions
+        run: |
+          set -euo pipefail
+          aapt_tool=$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          permissions=$("$aapt_tool" dump permissions app/build/outputs/apk/debug/app-debug.apk)
+          if [[ "$permissions" =~ android\.permission\.ACCESS_(COARSE|FINE|BACKGROUND)_LOCATION ]]; then
+            echo "::error::Unexpected location permission in the debug APK"
+            exit 1
+          fi
       - name: Record debug build provenance
         run: |
           python scripts/archive-build.py debug debug-provenance \
@@ -121,6 +130,11 @@ jobs:
           grep -Fq "package: name='com.mawja.player.trial'" trial-output/package.txt
           grep -Fq "application-label:'Mawja Trial'" trial-output/package.txt
           ! grep -Fq application-debuggable trial-output/package.txt
+          permissions=$("${signer%/apksigner}/aapt" dump permissions trial-output/Mawja-Trial.apk)
+          if [[ "$permissions" =~ android\.permission\.ACCESS_(COARSE|FINE|BACKGROUND)_LOCATION ]]; then
+            echo "::error::Unexpected location permission in the Trial APK"
+            exit 1
+          fi
           python scripts/archive-build.py trial trial-output trial-output/Mawja-Trial.apk
       - name: Enable KVM
         run: |
