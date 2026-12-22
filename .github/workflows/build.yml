@@ -13,7 +13,7 @@ on:
         required: true
         default: 'debug'
         type: choice
-        options: [debug, radio, trial, release]
+        options: [debug, radio, trial, release, release-and-trial]
   push:
     branches: [main, design/glass-preview]
 
@@ -33,8 +33,13 @@ jobs:
         shell: bash
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
+          BUILD_TYPE: ${{ inputs.build_type }}
         run: |
           set -euo pipefail
+          if [[ "$BUILD_TYPE" == 'release-and-trial' ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REPOSITORY" == alrasby/Mawja && -n "$EXPECTED_SHA" ]] ||
+              { echo "::error::Combined release and Trial requires an explicit approved main SHA in alrasby/Mawja"; exit 1; }
+          fi
           if [[ -n "$EXPECTED_SHA" ]]; then
             [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] ||
               { echo "::error::Approved revision is no longer main; request again"; exit 1; }
@@ -98,7 +103,7 @@ jobs:
 
   trial-verification:
     needs: build
-    if: inputs.build_type == 'trial'
+    if: inputs.build_type == 'trial' || inputs.build_type == 'release-and-trial'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -177,7 +182,7 @@ jobs:
 
   runtime-profile:
     needs: build
-    if: inputs.build_type == 'release' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[profile-runtime]') || contains(github.event.head_commit.message, '[play-release]')))
+    if: inputs.build_type == 'release' || inputs.build_type == 'release-and-trial' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[profile-runtime]') || contains(github.event.head_commit.message, '[play-release]')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -292,7 +297,7 @@ jobs:
 
   release:
     needs: [build, runtime-profile]
-    if: github.ref == 'refs/heads/main' && (inputs.build_type == 'release' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[play-release]')))
+    if: github.ref == 'refs/heads/main' && (inputs.build_type == 'release' || inputs.build_type == 'release-and-trial' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[play-release]')))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -368,7 +373,7 @@ jobs:
 
   release-smoke:
     needs: release
-    if: github.ref == 'refs/heads/main' && (inputs.build_type == 'release' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[play-release]')))
+    if: github.ref == 'refs/heads/main' && (inputs.build_type == 'release' || inputs.build_type == 'release-and-trial' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[play-release]')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -415,7 +420,14 @@ jobs:
           retention-days: 90
 
   publish-verified:
-    needs: [release, release-smoke]
+    needs: [release, release-smoke, trial-verification]
+    # Standalone release still requires both prior release gates. The combined
+    # mode also requires the independent Trial verification to pass.
+    if: >-
+      always() && !cancelled() &&
+      needs.release.result == 'success' && needs.release-smoke.result == 'success' &&
+      ((inputs.build_type == 'release-and-trial' && needs.trial-verification.result == 'success') ||
+      (inputs.build_type != 'release-and-trial' && needs.trial-verification.result == 'skipped'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
