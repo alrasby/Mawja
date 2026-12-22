@@ -15,3 +15,7 @@ Owner-approved engineering standard (2026-12-22).
 ## Project-specific phase 1
 
 Current build is push/main/design plus manual; no parallel PR trigger to deduplicate. Preserve commit-message release/profile/audit flags, production and Trial variants, signing, physical playback and signed-upgrade gates. Do not add a blanket docs path filter that could suppress an explicitly approved release marker. Next: measure profile/build repeated setup and review safe artifact reuse.
+
+## Phase 3 — reviewed measurement proposal
+
+See [phase 3 policy and offline evidence](NREE-phase3.md). This advisory proposal preserves all existing workflow, security, signing, upgrade and release gates; no workflow dispatch or merge is authorized by the measurement.

@@ -1,5 +1,10 @@
 # Warning cleanup verification
 
+## NREE phase 3 — proposed tooling checkpoint (2026-12-22)
+
+Review-only proposal from main `e8dcdf2774150c07ec140bce4f97d115225f46e5`: add offline measurement script, its tests, exact-attempt evidence and policy; see [NREE phase 3](.github/NREE-phase3.md). Exact attempt-1 Jobs API main debug build: 45s. runtime-profile, radio-verification, trial-verification, release, release-smoke and publish-verified skipped under the existing debug mode. No measured saving for release-and-trial. Local tooling: 20 tests passed, included records validated. No app/source release, workflow or signature changes; no new build. Next: naturally occurring matched runs and owner review before merge. Existing product acceptance status below is unchanged.
+
+
 Revision `8ce5a77a2ba484d80c3d6aef2284d0ba17c72682` passed the clean [signed rebuild](https://github.com/alrasby/Mawja/actions/runs/50746740421) and [Trial rebuild](https://github.com/alrasby/Mawja/actions/runs/50746777405). Gradle 9.9.4, Android Gradle Plugin 9.5.3 and Kotlin 2.5.0 eliminated the investigated Gradle, compiler and manifest deprecations. GitHub verifies the artifact archive digest before a local extractor reads the single APK or AAB. The upstream Buffer deprecation did not appear in the new download logs. All variants verify that the assembled package has no location grants.
 
 The signed upgrade and playback checks passed. The signing certificate matched the existing upload key and the 16 KiB checks passed on the four supported ABIs. Java notices from Android signing and bundle tools and diagnostics from the emulator remain visible. Native symbol archives remain unavailable for the two pre-stripped AndroidX binaries. The official reference tag and previously delivered files retain their original revisions.
