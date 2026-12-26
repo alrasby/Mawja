@@ -1,3 +1,11 @@
+# Official radio player fallbacks
+
+Nogoum FM and Sawt Al Farah show an Arabic or English button in the Radio grid and list to open their official players in the device browser. The original station IDs, URLs and playback routes remain intact. No signed URL or credentials are embedded.
+
+The 26 December 2026 Nabdh report had 109 hourly observations. A metadata-only recheck at 13:05–13:06 UTC returned HTTP 200 with audio/mpeg headers for Al Rabia. The five Qatar streams had recent HLS program timestamps. Al Jazeera's official page identifies the same audio URL as Mawja, and its playlist sequence advanced from 12238364 to 12238366. Neither actual playback from a second device and network nor the difference in audible delay was measured here.
+
+Before publishing, verify both official buttons in the Radio list and grid on Android. Play Al Rabia and the five Qatar streams on a second device and network. Compare the same Al Jazeera speech on Mawja and the official player at startup and after pause/resume. Retain existing signing and upgrade gates. This change is merged for source preparation only, with the Android build and signing deliberately deferred at the owner's request.
+
 # Warning cleanup verification
 
 ## NREE phase 3 — proposed tooling checkpoint (2026-12-22)

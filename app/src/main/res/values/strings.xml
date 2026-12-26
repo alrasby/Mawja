@@ -192,4 +192,6 @@
     <string name="player_eq_level">%1$s · %2$d dB</string>
     <string name="radio_auto_country">Auto-detect country</string>
     <string name="radio_country_required">Choose a country to show local radio stations.</string>
+    <string name="radio_open_official_player">Open official player</string>
+    <string name="radio_official_player_unavailable">No browser is available to open the official player</string>
 </resources>

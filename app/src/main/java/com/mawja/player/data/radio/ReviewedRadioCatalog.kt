@@ -68,6 +68,16 @@ internal data class ReviewedRadioStation(
     )
 }
 
+/** Browser fallbacks for stations that publish their own restricted players. */
+internal fun officialRadioPlayerPage(track: Track): String? {
+    if (track.source != SourceType.RADIO) return null
+    return when (track.id) {
+        "radio:official-nogoum" -> "https://www.nogoumfm.net/live-radio-stream/"
+        "radio:official-farah" -> "https://www.sawtalfarah.com/liveaudio/"
+        else -> null
+    }
+}
+
 /** Allow the verified TV audio without re-admitting old radio or English-service links. */
 internal fun isBbcArabicTvStream(value: String): Boolean = runCatching {
     val uri = java.net.URI(value)

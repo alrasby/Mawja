@@ -11,6 +11,16 @@ class ReviewedRadioCatalogTest {
     private val catalog = Json.decodeFromString(ListSerializer(ReviewedRadioStation.serializer()),
         File("src/main/assets/radio/reviewed-stations.json").readText())
 
+    @Test fun browserFallbacksAreLimitedToTheTwoReviewedStations() {
+        val links = catalog.mapNotNull { station ->
+            officialRadioPlayerPage(station.track())?.let { station.id to it }
+        }.toMap()
+        assertEquals(mapOf(
+            "nogoum" to "https://www.nogoumfm.net/live-radio-stream/",
+            "farah" to "https://www.sawtalfarah.com/liveaudio/",
+        ), links)
+    }
+
     @Test fun curatedStationsKeepTheirCountryLanguageAndCategory() {
         assertEquals(catalog.size, catalog.map { it.id }.distinct().size)
         assertEquals(catalog.size, catalog.map { it.streamUrl }.distinct().size)

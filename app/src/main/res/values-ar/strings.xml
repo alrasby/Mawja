@@ -192,4 +192,6 @@
     <string name="player_eq_level">%1$s · %2$d ديسيبل</string>
     <string name="radio_auto_country">اكتشاف الدولة تلقائيًا</string>
     <string name="radio_country_required">اختر الدولة لعرض المحطات المحلية.</string>
+    <string name="radio_open_official_player">فتح المشغّل الرسمي</string>
+    <string name="radio_official_player_unavailable">لا يتوفر متصفح لفتح المشغّل الرسمي</string>
 </resources>

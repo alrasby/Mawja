@@ -1,5 +1,7 @@
 package com.mawja.player.ui
 
+import android.widget.Toast
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
@@ -76,6 +80,7 @@ import com.mawja.player.data.FileDisplayMode
 import com.mawja.player.data.ListState
 import com.mawja.player.data.SourceType
 import com.mawja.player.data.Track
+import com.mawja.player.data.radio.officialRadioPlayerPage
 import com.mawja.player.data.youtubeThumbnailCandidates
 import kotlinx.coroutines.launch
 
@@ -301,21 +306,24 @@ fun RadioCardGrid(
 @Composable
 private fun RadioListRow(track: Track, current: Boolean, playing: Boolean, onClick: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            Modifier.fillMaxWidth().padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Artwork(track.artworkUrl, track.source, Modifier.size(68.dp), corner = 16.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                Text(track.subtitle.ifBlank { stringResource(R.string.live) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Row(
+                Modifier.fillMaxWidth().padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Artwork(track.artworkUrl, track.source, Modifier.size(68.dp), corner = 16.dp)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    Text(track.subtitle.ifBlank { stringResource(R.string.live) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(
+                    if (current && playing) Icons.Rounded.GraphicEq else Icons.Rounded.PlayCircle,
+                    contentDescription = null,
+                    tint = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(28.dp),
+                )
             }
-            Icon(
-                if (current && playing) Icons.Rounded.GraphicEq else Icons.Rounded.PlayCircle,
-                contentDescription = null,
-                tint = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(28.dp),
-            )
+            OfficialRadioPlayerButton(track, Modifier.padding(horizontal = 10.dp))
         }
     }
 }
@@ -334,7 +342,27 @@ private fun RadioCard(track: Track, current: Boolean, playing: Boolean, onClick:
             }
             Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
             Text(track.subtitle.ifBlank { stringResource(R.string.live) }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 2.dp))
+            OfficialRadioPlayerButton(track)
         }
+    }
+}
+
+@Composable
+private fun OfficialRadioPlayerButton(track: Track, modifier: Modifier = Modifier) {
+    val page = officialRadioPlayerPage(track) ?: return
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    TextButton(
+        modifier = modifier,
+        onClick = {
+            try {
+                uriHandler.openUri(page)
+            } catch (_: IllegalArgumentException) {
+                Toast.makeText(context, R.string.radio_official_player_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        },
+    ) {
+        Text(stringResource(R.string.radio_open_official_player))
     }
 }
 
