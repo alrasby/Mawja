@@ -1,3 +1,7 @@
+# Radio live-edge review
+
+Phone radio playback requests the Media3 default live position on start and when resuming a live radio timeline with a supported default-position seek. The Al Jazeera device comparison remains pending, including measured audible delay at startup and after a pause. The roadmap now references 1.0.2 (62), with the approved delivery order retained. No Android build was started.
+
 # Official radio player fallbacks
 
 Nogoum FM and Sawt Al Farah show an Arabic or English button in the Radio grid and list to open their official players in the device browser. The original station IDs, URLs and playback routes remain intact. No signed URL or credentials are embedded.

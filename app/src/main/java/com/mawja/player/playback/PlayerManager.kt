@@ -190,7 +190,8 @@ class PlayerManager(
                 return@launch
             }
             withController { c ->
-                c.setMediaItems(resolved.map { (track, uri) -> track.toMediaItem(uri) }, targetIndex, 0L)
+                val startPositionMs = if (target.source == SourceType.RADIO && target.isLive) C.TIME_UNSET else 0L
+                c.setMediaItems(resolved.map { (track, uri) -> track.toMediaItem(uri) }, targetIndex, startPositionMs)
                 if (target.isLive) c.repeatMode = Player.REPEAT_MODE_OFF
                 c.prepare()
                 c.play()
@@ -203,6 +204,11 @@ class PlayerManager(
             c.isPlaying -> c.pause()
             else -> {
                 if (c.playbackState == Player.STATE_IDLE || c.playerError != null) c.prepare()
+                if (c.isCurrentMediaItemLive && c.currentMediaItem?.mediaId?.startsWith("radio:") == true &&
+                    c.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION)
+                ) {
+                    c.seekToDefaultPosition()
+                }
                 c.play()
             }
         }
