@@ -254,7 +254,7 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     }
     var showRingtone by rememberSaveable(track.id) { mutableStateOf(false) }
     if (android.os.Build.VERSION.SDK_INT >= 29 && ringtoneUri != null && showRingtone) {
-        RingtoneDialog(ringtoneUri, track.title) { showRingtone = false }
+        RingtoneDialog(ringtoneUri, track.title, state.durationMs, player::pause) { showRingtone = false }
     }
     val queue by player.queue.collectAsStateWithLifecycle()
     var fullscreen by rememberSaveable(track.id) { mutableStateOf(false) }

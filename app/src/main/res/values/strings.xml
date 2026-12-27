@@ -205,4 +205,11 @@
     <string name="ringtone_settings_unavailable">This settings screen is unavailable. Open your phone’s sound settings manually.</string>
     <string name="ringtone_preparing">Preparing audio…</string>
     <string name="ringtone_export_failed">Unable to save the ringtone. The file may have no supported audio track.</string>
+    <string name="ringtone_clip_start">Start: %1$.1f s</string>
+    <string name="ringtone_clip_length">Length: %1$.1f s</string>
+    <string name="ringtone_preview">Preview selection</string>
+    <string name="ringtone_preview_stop">Stop preview</string>
+    <string name="ringtone_preview_failed">Could not preview the selected audio.</string>
+    <string name="ringtone_clip_too_short">Choose a file at least 15 seconds long.</string>
+    <string name="ringtone_wait_duration">Wait for the player to determine the file duration.</string>
 </resources>

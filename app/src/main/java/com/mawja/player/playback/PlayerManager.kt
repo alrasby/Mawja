@@ -198,6 +198,8 @@ class PlayerManager(
         }
     }
 
+    fun pause() = withController { it.pause() }
+
     fun toggle() = withController { c ->
         when {
             c.isPlaying -> c.pause()

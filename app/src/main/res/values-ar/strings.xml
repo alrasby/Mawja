@@ -205,4 +205,11 @@
     <string name="ringtone_settings_unavailable">شاشة الإعدادات غير متاحة. افتح إعدادات الصوت في هاتفك يدويًا.</string>
     <string name="ringtone_preparing">جارٍ تجهيز الصوت…</string>
     <string name="ringtone_export_failed">تعذّر حفظ النغمة. قد لا يحتوي الملف على مسار صوتي مدعوم.</string>
+    <string name="ringtone_clip_start">البداية: %1$.1f ثانية</string>
+    <string name="ringtone_clip_length">المدة: %1$.1f ثانية</string>
+    <string name="ringtone_preview">معاينة الجزء المحدد</string>
+    <string name="ringtone_preview_stop">إيقاف المعاينة</string>
+    <string name="ringtone_preview_failed">تعذّرت معاينة الصوت المحدد.</string>
+    <string name="ringtone_clip_too_short">اختر ملفًا مدته 15 ثانية على الأقل.</string>
+    <string name="ringtone_wait_duration">انتظر حتى يحدد المشغّل مدة الملف.</string>
 </resources>

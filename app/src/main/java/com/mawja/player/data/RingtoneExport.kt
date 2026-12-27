@@ -25,10 +25,23 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+internal const val MIN_RINGTONE_MS = 15_000L
+internal const val MAX_RINGTONE_MS = 30_000L
+
+internal fun ringtoneClip(source: Uri, startMs: Long, lengthMs: Long): MediaItem {
+    require(startMs >= 0 && lengthMs in MIN_RINGTONE_MS..MAX_RINGTONE_MS)
+    return MediaItem.Builder().setUri(source).setClippingConfiguration(
+        MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(startMs)
+            .setEndPositionMs(startMs + lengthMs)
+            .build(),
+    ).build()
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @RequiresApi(Build.VERSION_CODES.Q)
-internal suspend fun exportRingtone(context: Context, source: Uri, title: String): Uri {
-    require(source.scheme == "content" || source.scheme == "file")
+internal suspend fun exportRingtone(context: Context, clip: MediaItem, title: String): Uri {
+    require(clip.localConfiguration?.uri?.scheme in setOf("content", "file"))
     val temporary = File.createTempFile("ringtone-", ".m4a", context.cacheDir)
     try {
         withContext(Dispatchers.Main.immediate) {
@@ -56,7 +69,7 @@ internal suspend fun exportRingtone(context: Context, source: Uri, title: String
                         Handler(Looper.getMainLooper()).post { transformer.cancel() }
                     }
                 }
-                val item = EditedMediaItem.Builder(MediaItem.fromUri(source)).setRemoveVideo(true).build()
+                val item = EditedMediaItem.Builder(clip).setRemoveVideo(true).build()
                 transformer.start(item, temporary.path)
             }
         }

@@ -164,6 +164,8 @@ jobs:
             grep -Fq 'Status: ok' trial-output/trial-launch.txt
             mkdir -p trial-verification
             adb install trial-test-apk/*.apk
+            adb shell am instrument -w -r -e class com.mawja.player.RingtoneExportTest com.mawja.player.test/androidx.test.runner.AndroidJUnitRunner | tee trial-verification/ringtone-export.txt
+            grep -Fq 'OK (2 tests)' trial-verification/ringtone-export.txt
             adb shell am instrument -w -r -e class com.mawja.player.PlaybackContinuityTest,com.mawja.player.CarRadioBrowserTest com.mawja.player.test/androidx.test.runner.AndroidJUnitRunner | tee trial-verification/playback-continuity.txt
             grep -Fq 'OK (3 tests)' trial-verification/playback-continuity.txt
             python3 scripts/video-ui-smoke.py trial-verification com.mawja.player.trial
