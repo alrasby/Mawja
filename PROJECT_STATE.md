@@ -1,3 +1,7 @@
+# Local ringtone export
+
+The Now Playing header offers ringtone export for local audio and video on Android 10 and newer. Media3 creates an AAC audio file in the shared Ringtones/Mawja folder. The system default is optional and requires user-granted WRITE_SETTINGS special access. Per-SIM selection opens system sound settings because public Android APIs do not expose a per-SIM ringtone setter. Verify the generated file and system picker on a device, including Samsung dual SIM. This work starts from main independently of the Al Jazeera evaluation branch.
+
 # Official radio player fallbacks
 
 Nogoum FM and Sawt Al Farah show an Arabic or English button in the Radio grid and list to open their official players in the device browser. The original station IDs, URLs and playback routes remain intact. No signed URL or credentials are embedded.

@@ -194,4 +194,15 @@
     <string name="radio_country_required">Choose a country to show local radio stations.</string>
     <string name="radio_open_official_player">Open official player</string>
     <string name="radio_official_player_unavailable">No browser is available to open the official player</string>
+    <string name="ringtone_action">Set as ringtone</string>
+    <string name="ringtone_explanation">Mawja saves the audio in Ringtones. To use a different ringtone for each SIM, choose the SIM in your phone’s sound settings.</string>
+    <string name="ringtone_set_default">Set as default ringtone</string>
+    <string name="ringtone_select_sim">Save and open sound settings</string>
+    <string name="ringtone_allow_settings">Allow Mawja to modify system settings, then return and tap Set as default ringtone.</string>
+    <string name="ringtone_set_success">Default ringtone set.</string>
+    <string name="ringtone_saved_not_set">The audio was saved in Ringtones. Choose it in your phone’s sound settings.</string>
+    <string name="ringtone_saved_for_sim">Saved in Ringtones. Choose the saved file for your SIM in sound settings.</string>
+    <string name="ringtone_settings_unavailable">This settings screen is unavailable. Open your phone’s sound settings manually.</string>
+    <string name="ringtone_preparing">Preparing audio…</string>
+    <string name="ringtone_export_failed">Unable to save the ringtone. The file may have no supported audio track.</string>
 </resources>

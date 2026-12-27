@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -248,6 +249,13 @@ fun NowPlayingScreen(onClose: () -> Unit) {
     val shareUri = track.playbackUri?.let(android.net.Uri::parse)?.takeIf {
         track.source == SourceType.LOCAL && it.scheme == "content"
     }
+    val ringtoneUri = track.playbackUri?.let(android.net.Uri::parse)?.takeIf {
+        track.source == SourceType.LOCAL && !track.isLive && (it.scheme == "content" || it.scheme == "file")
+    }
+    var showRingtone by rememberSaveable(track.id) { mutableStateOf(false) }
+    if (android.os.Build.VERSION.SDK_INT >= 29 && ringtoneUri != null && showRingtone) {
+        RingtoneDialog(ringtoneUri, track.title) { showRingtone = false }
+    }
     val queue by player.queue.collectAsStateWithLifecycle()
     var fullscreen by rememberSaveable(track.id) { mutableStateOf(false) }
     var zoom by rememberSaveable(track.id) { mutableStateOf(false) }
@@ -295,6 +303,11 @@ fun NowPlayingScreen(onClose: () -> Unit) {
                 if (!track.isVideo) {
                     IconButton(onClick = player::stop) {
                         Icon(Icons.Rounded.Stop, stringResource(R.string.stop))
+                    }
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 29 && ringtoneUri != null) {
+                    IconButton(onClick = { showRingtone = true }) {
+                        Icon(Icons.Rounded.Notifications, stringResource(R.string.ringtone_action))
                     }
                 }
                 IconButton(onClick = { showSleep = true }) {

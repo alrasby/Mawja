@@ -152,6 +152,7 @@ dependencies {
     implementation("androidx.media3:media3-datasource:1.11.1")
     implementation("androidx.media3:media3-common:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("androidx.media3:media3-transformer:1.11.1")
     implementation("com.google.guava:guava:33.7.2-android")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
