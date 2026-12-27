@@ -1,3 +1,7 @@
+# Native symbol verification in 1.0.4 (64)
+
+The [signed build](https://github.com/alrasby/Mawja/actions/runs/52079609243) passed package verification and the direct Android update from build 63 at `a5a976d56a7958867dcdbbe052ea39931fe192ca`. Both packages use the established upload certificate, passed 16 KiB checks, and contain eight byte-identical, pre-stripped AndroidX libraries across four ABIs. The independent FULL symbol check reported 0/8 and failed. The exact known pre-stripped inputs are explicitly non-blocking for artifact delivery. No genuine native symbol ZIP was generated. R8 mapping is present and its SHA-256 was verified. No Play Console upload was performed. [Native dependency and release evidence](https://github.com/alrasby/Mawja/actions/runs/52079609243/artifacts/17964453377).
+
 # Official release 1.0.3 (63)
 
 The [combined signed and Trial build](https://github.com/alrasby/Mawja/actions/runs/52065304389) passed at `f2f76e535574a841a9376a4262c2f0125b2c028a`, including ringtone tests, the direct signed upgrade from 62, the upload certificate and 16 KiB package checks. The owner had confirmed active dual-eSIM names and independent ringtone selection on Samsung settings. The AAB and APK were delivered to the Mawja Drive folder. No Play Console upload or rollout was performed. [Release notes](docs/RELEASE_63.md) and [SHA-256 provenance](https://github.com/alrasby/Mawja/actions/runs/52065304389/artifacts/17959313092).
