@@ -201,7 +201,7 @@
     <string name="ringtone_allow_settings">Allow Mawja to modify system settings, then return and tap Set as default ringtone.</string>
     <string name="ringtone_set_success">Default ringtone set.</string>
     <string name="ringtone_saved_not_set">The audio was saved in Ringtones. Choose it in your phone’s sound settings.</string>
-    <string name="ringtone_saved_for_sim">Saved in Ringtones. Choose the saved file for your SIM in sound settings.</string>
+    <string name="ringtone_saved_for_sim">Saved in Ringtones.</string>
     <string name="ringtone_settings_unavailable">This settings screen is unavailable. Open your phone’s sound settings manually.</string>
     <string name="ringtone_preparing">Preparing audio…</string>
     <string name="ringtone_export_failed">Unable to save the ringtone. The file may have no supported audio track.</string>
@@ -212,4 +212,14 @@
     <string name="ringtone_preview_failed">Could not preview the selected audio.</string>
     <string name="ringtone_clip_too_short">Choose a file at least 15 seconds long.</string>
     <string name="ringtone_wait_duration">Wait for the player to determine the file duration.</string>
+    <string name="ringtone_start_here">Start here</string>
+    <string name="ringtone_saved_name">Saved ringtone: %1$s</string>
+    <string name="ringtone_copy_name">Copy ringtone name</string>
+    <string name="ringtone_pick_sim_hint">In your phone’s ringtone settings, select SIM %1$d and choose the saved name.</string>
+    <string name="ringtone_open_settings">Open ringtone settings</string>
+    <string name="ringtone_choose_destination">Set ringtone…</string>
+    <string name="ringtone_sim_system_note">SIM choices save your selection here. Finish assigning it to that SIM in the phone’s ringtone settings.</string>
+    <string name="ringtone_sim_number">SIM %1$d</string>
+    <string name="ringtone_one_second_less">%1$s, subtract one second</string>
+    <string name="ringtone_one_second_more">%1$s, add one second</string>
 </resources>

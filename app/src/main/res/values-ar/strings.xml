@@ -201,7 +201,7 @@
     <string name="ringtone_allow_settings">اسمح لموجّه بتعديل إعدادات النظام، ثم ارجع واضغط تعيين كنغمة افتراضية.</string>
     <string name="ringtone_set_success">تم تعيين النغمة الافتراضية.</string>
     <string name="ringtone_saved_not_set">حُفظ الصوت في مجلد النغمات. اختره من إعدادات الصوت في الهاتف.</string>
-    <string name="ringtone_saved_for_sim">تم الحفظ في مجلد النغمات. اختر الملف المحفوظ للشريحة من إعدادات الصوت.</string>
+    <string name="ringtone_saved_for_sim">تم الحفظ في مجلد النغمات.</string>
     <string name="ringtone_settings_unavailable">شاشة الإعدادات غير متاحة. افتح إعدادات الصوت في هاتفك يدويًا.</string>
     <string name="ringtone_preparing">جارٍ تجهيز الصوت…</string>
     <string name="ringtone_export_failed">تعذّر حفظ النغمة. قد لا يحتوي الملف على مسار صوتي مدعوم.</string>
@@ -212,4 +212,14 @@
     <string name="ringtone_preview_failed">تعذّرت معاينة الصوت المحدد.</string>
     <string name="ringtone_clip_too_short">اختر ملفًا مدته 15 ثانية على الأقل.</string>
     <string name="ringtone_wait_duration">انتظر حتى يحدد المشغّل مدة الملف.</string>
+    <string name="ringtone_start_here">ابدأ من هنا</string>
+    <string name="ringtone_saved_name">النغمة المحفوظة: %1$s</string>
+    <string name="ringtone_copy_name">نسخ اسم النغمة</string>
+    <string name="ringtone_pick_sim_hint">في إعدادات نغمات الهاتف اختر الشريحة %1$d ثم اختر الاسم المحفوظ.</string>
+    <string name="ringtone_open_settings">فتح إعدادات النغمات</string>
+    <string name="ringtone_choose_destination">تعيين النغمة…</string>
+    <string name="ringtone_sim_system_note">اختر الشريحة هنا، ثم أكمل تعيين النغمة لها في إعدادات الهاتف.</string>
+    <string name="ringtone_sim_number">الشريحة %1$d</string>
+    <string name="ringtone_one_second_less">%1$s، إنقاص ثانية</string>
+    <string name="ringtone_one_second_more">%1$s، إضافة ثانية</string>
 </resources>

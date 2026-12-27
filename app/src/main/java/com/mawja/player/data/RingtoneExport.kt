@@ -11,9 +11,12 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.DefaultGainProvider
+import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -39,8 +42,7 @@ internal fun ringtoneClip(source: Uri, startMs: Long, lengthMs: Long): MediaItem
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-@RequiresApi(Build.VERSION_CODES.Q)
-internal suspend fun exportRingtone(context: Context, clip: MediaItem, title: String): Uri {
+internal suspend fun renderRingtone(context: Context, clip: MediaItem): File {
     require(clip.localConfiguration?.uri?.scheme in setOf("content", "file"))
     val temporary = File.createTempFile("ringtone-", ".m4a", context.cacheDir)
     try {
@@ -69,14 +71,37 @@ internal suspend fun exportRingtone(context: Context, clip: MediaItem, title: St
                         Handler(Looper.getMainLooper()).post { transformer.cancel() }
                     }
                 }
-                val item = EditedMediaItem.Builder(clip).setRemoveVideo(true).build()
+                val lengthUs = (clip.clippingConfiguration.endPositionMs - clip.clippingConfiguration.startPositionMs) * 1_000
+                val fadeUs = 350_000L
+                val gain = DefaultGainProvider.Builder(1f)
+                    .addFadeAt(0L, fadeUs, DefaultGainProvider.FADE_IN_LINEAR)
+                    .addFadeAt(lengthUs - fadeUs, fadeUs, DefaultGainProvider.FADE_OUT_LINEAR)
+                    .build()
+                val item = EditedMediaItem.Builder(clip)
+                    .setRemoveVideo(true)
+                    .setEffects(Effects(listOf(GainProcessor(gain)), emptyList()))
+                    .build()
                 transformer.start(item, temporary.path)
             }
         }
+        if (temporary.length() == 0L) throw IOException("Empty ringtone export")
+        return temporary
+    } catch (failure: Exception) {
+        temporary.delete()
+        throw failure
+    }
+}
+
+internal fun ringtoneDisplayTitle(title: String): String =
+    title.trim().replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
+        .trim('.').take(80).ifBlank { "Mawja" }
+
+@RequiresApi(Build.VERSION_CODES.Q)
+internal suspend fun exportRingtone(context: Context, clip: MediaItem, title: String): Uri {
+    val temporary = renderRingtone(context, clip)
+    try {
         return withContext(Dispatchers.IO) {
-            if (temporary.length() == 0L) throw IOException("Empty ringtone export")
-            val name = title.trim().replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
-                .trim('.').take(80).ifBlank { "Mawja" }
+            val name = ringtoneDisplayTitle(title)
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, "$name.m4a")
                 put(MediaStore.Audio.Media.TITLE, name)

@@ -1,6 +1,9 @@
 package com.mawja.player.ui
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.telephony.TelephonyManager
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
@@ -8,9 +11,11 @@ import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.AlertDialog
@@ -32,7 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -40,6 +45,9 @@ import com.mawja.player.R
 import com.mawja.player.data.MAX_RINGTONE_MS
 import com.mawja.player.data.MIN_RINGTONE_MS
 import com.mawja.player.data.ringtoneClip
+import com.mawja.player.data.renderRingtone
+import com.mawja.player.data.ringtoneDisplayTitle
+import java.io.File
 import com.mawja.player.data.exportRingtone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -51,17 +59,28 @@ internal fun RingtoneDialog(
     source: Uri,
     title: String,
     durationMs: Long,
+    currentPositionMs: Long,
     onPreviewStart: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var savedUri by rememberSaveable(source.toString()) { mutableStateOf<String?>(null) }
+    var choosingDestination by rememberSaveable { mutableStateOf(false) }
+    var selectedSim by rememberSaveable { mutableLongStateOf(0L) }
+    val showSecondSim = remember(context) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            runCatching { context.getSystemService(TelephonyManager::class.java)?.supportedModemCount }
+                .getOrNull()?.let { it > 1 } ?: true
+        } else true
+    }
+    val savedName = ringtoneDisplayTitle(title)
     var busy by remember { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var preview by remember { mutableStateOf<ExoPlayer?>(null) }
+    var previewFile by remember { mutableStateOf<File?>(null) }
     var previewing by remember { mutableStateOf(false) }
     var requestedLength by rememberSaveable(source.toString()) { mutableLongStateOf(20_000L) }
     var requestedStart by rememberSaveable(source.toString()) { mutableLongStateOf(0L) }
@@ -74,6 +93,8 @@ internal fun RingtoneDialog(
     fun stopPreview() {
         preview?.release()
         preview = null
+        previewFile?.delete()
+        previewFile = null
         previewing = false
     }
 
@@ -95,31 +116,41 @@ internal fun RingtoneDialog(
         }
         onPreviewStart()
         message = null
-        try {
-            val clip = ringtoneClip(source, start, length)
-            val audio = ExoPlayer.Builder(context).build()
-            preview = audio
-            previewing = true
-            audio.setAudioAttributes(AudioAttributes.DEFAULT, true)
-            audio.trackSelectionParameters = audio.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
-                .build()
-            audio.addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == Player.STATE_ENDED) stopPreview()
+        busy = true
+        scope.launch {
+            try {
+                val file = renderRingtone(context, ringtoneClip(source, start, length))
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    file.delete()
+                    return@launch
                 }
+                previewFile = file
+                val audio = ExoPlayer.Builder(context).build()
+                preview = audio
+                previewing = true
+                audio.setAudioAttributes(AudioAttributes.DEFAULT, true)
+                audio.addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (state == Player.STATE_ENDED) stopPreview()
+                    }
 
-                override fun onPlayerError(error: PlaybackException) {
-                    stopPreview()
-                    message = R.string.ringtone_preview_failed
-                }
-            })
-            audio.setMediaItem(clip)
-            audio.prepare()
-            audio.play()
-        } catch (_: Exception) {
-            stopPreview()
-            message = R.string.ringtone_preview_failed
+                    override fun onPlayerError(error: PlaybackException) {
+                        stopPreview()
+                        message = R.string.ringtone_preview_failed
+                    }
+                })
+                audio.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                audio.prepare()
+                audio.play()
+            } catch (cancelled: CancellationException) {
+                stopPreview()
+                throw cancelled
+            } catch (_: Exception) {
+                stopPreview()
+                message = R.string.ringtone_preview_failed
+            } finally {
+                busy = false
+            }
         }
     }
 
@@ -134,7 +165,9 @@ internal fun RingtoneDialog(
         }
     }
 
-    fun save(default: Boolean) {
+    fun save(sim: Long) {
+        val default = sim == 0L
+        selectedSim = sim
         if (busy || !canClip) return
         stopPreview()
         if (default && !Settings.System.canWrite(context)) {
@@ -159,7 +192,7 @@ internal fun RingtoneDialog(
                     }
                 } else {
                     message = R.string.ringtone_saved_for_sim
-                    openSettings(Intent(Settings.ACTION_SOUND_SETTINGS))
+
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -178,39 +211,37 @@ internal fun RingtoneDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.ringtone_explanation))
                 if (canClip) {
-                    val startLabel = stringResource(R.string.ringtone_clip_start, start / 1000.0)
-                    Text(startLabel)
-                    if (latestStart > 0L) {
-                        Slider(
-                            modifier = Modifier.semantics { contentDescription = startLabel },
-                            value = start.toFloat(),
-                            onValueChange = {
-                                stopPreview()
-                                requestedStart = it.toLong()
-                                savedUri = null
-                                message = null
-                            },
-                            valueRange = 0f..latestStart.toFloat(),
-                            enabled = !busy,
-                        )
+                    fun changeStart(value: Long) {
+                        stopPreview()
+                        requestedStart = value.coerceIn(0L, latestStart)
+                        savedUri = null
+                        message = null
                     }
-                    val lengthLabel = stringResource(R.string.ringtone_clip_length, length / 1000.0)
-                    Text(lengthLabel)
-                    if (maxLength > MIN_RINGTONE_MS) {
-                        Slider(
-                            modifier = Modifier.semantics { contentDescription = lengthLabel },
-                            value = length.toFloat(),
-                            onValueChange = {
-                                stopPreview()
-                                requestedLength = it.toLong()
-                                requestedStart = start.coerceAtMost(durationMs - requestedLength)
-                                savedUri = null
-                                message = null
-                            },
-                            valueRange = MIN_RINGTONE_MS.toFloat()..maxLength.toFloat(),
-                            enabled = !busy,
-                        )
+                    RingtoneTimeControl(
+                        label = stringResource(R.string.ringtone_clip_start, start / 1000.0),
+                        value = start,
+                        minimum = 0,
+                        maximum = latestStart,
+                        enabled = !busy,
+                        onChange = ::changeStart,
+                    )
+                    TextButton(onClick = { changeStart(currentPositionMs) }, enabled = !busy && latestStart > 0) {
+                        Text(stringResource(R.string.ringtone_start_here))
                     }
+                    RingtoneTimeControl(
+                        label = stringResource(R.string.ringtone_clip_length, length / 1000.0),
+                        value = length,
+                        minimum = MIN_RINGTONE_MS,
+                        maximum = maxLength,
+                        enabled = !busy,
+                        onChange = { value ->
+                            stopPreview()
+                            requestedLength = value
+                            requestedStart = start.coerceAtMost(durationMs - value)
+                            savedUri = null
+                            message = null
+                        },
+                    )
                     TextButton(onClick = ::previewClip, enabled = !busy) {
                         Text(stringResource(if (previewing) R.string.ringtone_preview_stop else R.string.ringtone_preview))
                     }
@@ -219,11 +250,21 @@ internal fun RingtoneDialog(
                 }
                 message?.let { Text(stringResource(it)) }
                 if (busy) Text(stringResource(R.string.ringtone_preparing))
-                TextButton(onClick = { save(default = true) }, enabled = !busy && canClip) {
-                    Text(stringResource(R.string.ringtone_set_default))
+                if (savedUri != null) {
+                    Text(stringResource(R.string.ringtone_saved_name, savedName))
+                    TextButton(onClick = {
+                        context.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.ringtone_copy_name), savedName))
+                    }) { Text(stringResource(R.string.ringtone_copy_name)) }
+                    if (selectedSim > 0L) {
+                        Text(stringResource(R.string.ringtone_pick_sim_hint, selectedSim))
+                    }
+                    TextButton(onClick = { openSettings(Intent(Settings.ACTION_SOUND_SETTINGS)) }, enabled = !busy) {
+                        Text(stringResource(R.string.ringtone_open_settings))
+                    }
                 }
-                TextButton(onClick = { save(default = false) }, enabled = !busy && canClip) {
-                    Text(stringResource(R.string.ringtone_select_sim))
+                TextButton(onClick = { choosingDestination = true }, enabled = !busy && canClip) {
+                    Text(stringResource(R.string.ringtone_choose_destination))
                 }
             }
         },
@@ -233,4 +274,62 @@ internal fun RingtoneDialog(
             }
         },
     )
+    if (choosingDestination) {
+        AlertDialog(
+            onDismissRequest = { choosingDestination = false },
+            title = { Text(stringResource(R.string.ringtone_choose_destination)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.ringtone_sim_system_note))
+                    for (sim in 1L..(if (showSecondSim) 2L else 1L)) {
+                        TextButton(onClick = {
+                            choosingDestination = false
+                            save(sim)
+                        }) { Text(stringResource(R.string.ringtone_sim_number, sim)) }
+                    }
+                    TextButton(onClick = {
+                        choosingDestination = false
+                        save(0L)
+                    }) { Text(stringResource(R.string.ringtone_set_default)) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { choosingDestination = false }) { Text(stringResource(R.string.close)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun RingtoneTimeControl(
+    label: String,
+    value: Long,
+    minimum: Long,
+    maximum: Long,
+    enabled: Boolean,
+    onChange: (Long) -> Unit,
+) {
+    Text(label)
+    if (minimum >= maximum) return
+    val less = stringResource(R.string.ringtone_one_second_less, label)
+    val more = stringResource(R.string.ringtone_one_second_more, label)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = { onChange((value - 1000L).coerceAtLeast(minimum)) },
+            enabled = enabled && value > minimum,
+            modifier = Modifier.semantics { contentDescription = less },
+        ) { Text("−") }
+        Slider(
+            modifier = Modifier.weight(1f).semantics { contentDescription = label },
+            value = value.toFloat(),
+            valueRange = minimum.toFloat()..maximum.toFloat(),
+            onValueChange = { onChange(it.toLong().coerceIn(minimum, maximum)) },
+            enabled = enabled,
+        )
+        TextButton(
+            onClick = { onChange((value + 1000L).coerceAtMost(maximum)) },
+            enabled = enabled && value < maximum,
+            modifier = Modifier.semantics { contentDescription = more },
+        ) { Text("+") }
+    }
 }
