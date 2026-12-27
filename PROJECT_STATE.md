@@ -1,3 +1,7 @@
+# Official release 1.0.3 (63)
+
+The [combined signed and Trial build](https://github.com/alrasby/Mawja/actions/runs/52065304389) passed at `f2f76e535574a841a9376a4262c2f0125b2c028a`, including ringtone tests, the direct signed upgrade from 62, the upload certificate and 16 KiB package checks. The owner had confirmed active dual-eSIM names and independent ringtone selection on Samsung settings. The AAB and APK were delivered to the Mawja Drive folder. No Play Console upload or rollout was performed. [Release notes](docs/RELEASE_63.md) and [SHA-256 provenance](https://github.com/alrasby/Mawja/actions/runs/52065304389/artifacts/17959313092).
+
 # Local ringtone export
 
 The Now Playing header offers ringtone export for local audio and video on Android 10 and newer. Media3 creates an AAC audio file in the shared Ringtones/Mawja folder. The system default is optional and requires user-granted WRITE_SETTINGS special access. Per-SIM selection opens system sound settings because public Android APIs do not expose a per-SIM ringtone setter. Verify the generated file and system picker on a device, including Samsung dual SIM. This work starts from main independently of the Al Jazeera evaluation branch.
