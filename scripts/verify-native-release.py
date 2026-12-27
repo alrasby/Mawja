@@ -1,87 +1,191 @@
 #!/usr/bin/env python3
-"""Check ELF 16 KiB compatibility and match every available release symbol by Build ID."""
+"""Validate native packaging and report FULL debug-symbol coverage independently."""
+
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 from zipfile import ZipFile
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--apk", type=Path, default=Path("app/build/outputs/apk/release/app-release.apk"))
-parser.add_argument("--aab", type=Path, default=Path("app/build/outputs/bundle/release/app-release.aab"))
-parser.add_argument("--symbols", type=Path, default=Path("app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip"))
-parser.add_argument("--report", type=Path, default=Path("release-report/native-verification.json"))
-args = parser.parse_args()
+SYMBOLS_PREFIX = "BUNDLE-METADATA/com.android.tools.build.debugsymbols/"
+SECTION = re.compile(r"^\s*\[\s*\d+\]\s+(\S+)\s+\S+\s+[0-9a-f]+\s+[0-9a-f]+\s+([0-9a-f]+)", re.MULTILINE | re.IGNORECASE)
 
 
-def elf_metadata(data):
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def elf_metadata(data, readelf):
     with tempfile.NamedTemporaryFile() as image:
         image.write(data)
         image.flush()
-        output = subprocess.check_output(["readelf", "-W", "-l", "-n", "-S", image.name], text=True)
-    build_id = re.search(r"Build ID:\s*([0-9a-f]+)", output)
-    assert build_id, "ELF has no Build ID"
+        output = subprocess.check_output(
+            [readelf, "-W", "-l", "-n", "-S", image.name], text=True,
+        )
+    build_ids = re.findall(r"Build ID:\s*([0-9a-f]+)", output, re.IGNORECASE)
+    require(len(set(build_ids)) == 1, "ELF has no unique Build ID")
+    sections = {name for name, size in SECTION.findall(output) if int(size, 16)}
     segments = []
     for line in output.splitlines():
-        fields = line.strip().split()
+        fields = line.split()
         if fields and fields[0] == "LOAD":
-            offset, address, align = (int(fields[i], 16) for i in (1, 2, -1))
-            segments.append((offset, address, align))
-    return build_id[1], segments, bool(re.search(r"\.(?:symtab|debug_info)\s", output))
+            segments.append(tuple(int(fields[i], 16) for i in (1, 2, -1)))
+    return {
+        "buildId": build_ids[0].lower(),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "symbolTablePresent": ".symtab" in sections,
+        "debugInfoPresent": bool(sections & {".debug_info", ".zdebug_info"}),
+        "minimumLoadAlignment": min((align for _, _, align in segments), default=0),
+        "elf16KiB": bool(segments) and all(
+            align >= 16384 and (address - offset) % 16384 == 0
+            for offset, address, align in segments
+        ),
+    }
 
 
-def native_libraries(archive):
+def native_libraries(archive, readelf):
     libraries = {}
-    for member in archive.namelist():
-        match = re.search(r"(?:^|/)lib/([^/]+/[^/]+\.so)$", member)
+    for member in archive.infolist():
+        match = re.search(r"(?:^|/)lib/([^/]+/[^/]+\.so)$", member.filename)
         if not match:
             continue
         key = match[1]
-        build_id, segments, symbols = elf_metadata(archive.read(member))
-        assert segments and all(align >= 16384 and (address-offset) % 16384 == 0
-                                for offset, address, align in segments), f"16 KiB ELF alignment failed: {key}"
-        assert key not in libraries, f"Duplicate native library: {key}"
-        libraries[key] = {"buildId": build_id, "symbolTablePresent": symbols,
-                          "minimumLoadAlignment": min(segment[2] for segment in segments)}
+        require(key not in libraries, f"Duplicate native library: {key}")
+        libraries[key] = elf_metadata(archive.read(member), readelf)
     return libraries
 
 
-def match_symbols(archive, members, libraries):
-    matches = set()
+def match_symbols(archive, members, libraries, readelf):
+    matches = {}
     for member in members:
-        key = re.search(r"([^/]+/[^/]+\.so)(?:\.(?:dbg|sym))?$", member)
+        key = re.search(r"(?:^|/)([^/]+/[^/]+\.so)(?:\.(?:dbg|sym))?$", member.filename)
         if not key:
             continue
-        build_id, _, symbol_table = elf_metadata(archive.read(member))
-        assert key[1] in libraries, f"Symbols have no shipped library: {member}"
-        assert symbol_table and build_id == libraries[key[1]]["buildId"], f"Invalid or mismatched symbols: {member}"
-        matches.add(key[1])
+        key = key[1]
+        require(key not in matches, f"Duplicate native symbols: {member.filename}")
+        require(key in libraries, f"No shipped library for {member.filename}")
+        metadata = elf_metadata(archive.read(member), readelf)
+        require(metadata["buildId"] == libraries[key]["buildId"],
+                f"Build ID mismatch: {member.filename}")
+        require(metadata["symbolTablePresent"] or metadata["debugInfoPresent"],
+                f"No genuine debug sections or static symbols: {member.filename}")
+        matches[key] = {
+            "entry": member.filename,
+            "buildId": metadata["buildId"],
+            "debugInfoPresent": metadata["debugInfoPresent"],
+            "symbolTablePresent": metadata["symbolTablePresent"],
+        }
     return matches
 
 
-with ZipFile(args.apk) as apk, ZipFile(args.aab) as aab:
-    apk_libraries = native_libraries(apk)
-    bundle_libraries = native_libraries(aab)
-    assert apk_libraries == bundle_libraries, "APK and AAB native libraries differ"
-    bundle_symbols = match_symbols(aab, (
-        member for member in aab.namelist()
-        if member.startswith("BUNDLE-METADATA/com.android.tools.build.debugsymbols/")
-    ), bundle_libraries)
+def inspect(args):
+    expected = json.loads(args.prestripped.read_text())
+    readelf = args.readelf or shutil.which("llvm-readelf") or "readelf"
+    with ZipFile(args.apk) as apk, ZipFile(args.aab) as aab:
+        apk_libraries = native_libraries(apk, readelf)
+        libraries = native_libraries(aab, readelf)
+        require(apk_libraries == libraries, "APK and AAB native libraries differ")
+        bundled = match_symbols(aab, (
+            entry for entry in aab.infolist() if entry.filename.startswith(SYMBOLS_PREFIX)
+        ), libraries, readelf)
 
-archive_symbols = set()
-if args.symbols.is_file():
-    with ZipFile(args.symbols) as archive:
-        archive_symbols = match_symbols(archive, archive.namelist(), bundle_libraries)
+    archived = {}
+    if args.symbols.is_file():
+        with ZipFile(args.symbols) as archive:
+            archived = match_symbols(archive, archive.infolist(), libraries, readelf)
+        require(bool(archived), "Native symbols archive contains no verified ELF symbols")
 
-report = {
-    "elfPageAlignment": "16 KiB",
-    "libraries": bundle_libraries,
-    "matchingBundleSymbols": sorted(bundle_symbols),
-    "matchingArchiveSymbols": sorted(archive_symbols),
-    "librariesWithoutBundledSymbols": sorted(bundle_libraries.keys() - bundle_symbols),
-}
-args.report.parent.mkdir(parents=True, exist_ok=True)
-args.report.write_text(json.dumps(report, indent=2) + "\n")
-print(json.dumps(report, indent=2))
+    missing = []
+    full = {key for key, info in bundled.items() if info["debugInfoPresent"]}
+    for key in sorted(libraries.keys() - full):
+        library = libraries[key]
+        origin = expected.get(key, {})
+        prestripped = (
+            origin.get("sha256") == library["sha256"]
+            and not library["symbolTablePresent"]
+            and not library["debugInfoPresent"]
+        )
+        reason = "verified-prestripped-dependency" if prestripped else "unexplained-missing-full-symbols"
+        missing.append({"library": key, "reason": reason, "origin": origin.get("origin") if prestripped else None})
+
+    aligned = all(item["elf16KiB"] for item in libraries.values())
+    total = len(libraries)
+    covered = len(full)
+    return {
+        "elfPageAlignment": "16 KiB" if aligned else "failed",
+        "elf16KiBStatus": "pass" if aligned else "fail",
+        "libraries": libraries,
+        "nativeLibraryCount": total,
+        "bundledFullSymbolCount": covered,
+        "bundledFullSymbolCoveragePercent": round(100 * covered / total, 2) if total else None,
+        "symbolCompleteness": "fail" if missing else "pass",
+        "knownPrestrippedOnly": bool(missing) and all(
+            item["reason"] == "verified-prestripped-dependency" for item in missing
+        ),
+        "symbolArchivePresent": args.symbols.is_file(),
+        "matchingBundleSymbols": sorted(bundled),
+        "matchingArchiveSymbols": sorted(archived),
+        "bundledSymbolDetails": bundled,
+        "archiveSymbolDetails": archived,
+        "librariesWithoutBundledSymbols": [item["library"] for item in missing],
+        "missingFullSymbols": missing,
+    }
+
+
+def summary(report):
+    coverage = report["bundledFullSymbolCoveragePercent"]
+    coverage_text = "N/A, no native libraries" if coverage is None else f"{coverage}%"
+    lines = [
+        "### Native release verification",
+        "",
+        f"- ELF 16 KB alignment: **{report['elf16KiBStatus']}**",
+        f"- Bundled FULL symbols: **{report['symbolCompleteness']}** "
+        f"({report['bundledFullSymbolCount']}/{report['nativeLibraryCount']}, {coverage_text})",
+        f"- Symbols ZIP: {'verified' if report['symbolArchivePresent'] else 'not generated'} "
+        f"({len(report['matchingArchiveSymbols'])} Build ID matches)",
+    ]
+    lines.extend(
+        f"- `{item['library']}`: {item['reason']}"
+        + (f" (`{item['origin']}`)" if item["origin"] else "")
+        for item in report["missingFullSymbols"]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apk", type=Path, default=Path("app/build/outputs/apk/release/app-release.apk"))
+    parser.add_argument("--aab", type=Path, default=Path("app/build/outputs/bundle/release/app-release.aab"))
+    parser.add_argument("--symbols", type=Path, default=Path("app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip"))
+    parser.add_argument("--report", type=Path, default=Path("release-report/native-verification.json"))
+    parser.add_argument("--prestripped", type=Path, default=Path(__file__).with_name("native-prestripped.json"))
+    parser.add_argument("--summary", type=Path)
+    parser.add_argument("--readelf")
+    parser.add_argument("--require-complete-symbols", action="store_true")
+    args = parser.parse_args()
+
+    if args.require_complete_symbols:
+        result = json.loads(args.report.read_text())
+        if result["symbolCompleteness"] != "pass":
+            print("Bundled FULL native symbols are incomplete.")
+            return 1
+        return 0
+
+    result = inspect(args)
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(result, indent=2) + "\n")
+    rendered = summary(result)
+    if args.summary:
+        with args.summary.open("a") as output:
+            output.write(rendered)
+    print(rendered, end="")
+    return 0 if result["elf16KiBStatus"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
