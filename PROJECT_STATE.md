@@ -2,6 +2,12 @@
 
 The Now Playing header offers ringtone export for local audio and video on Android 10 and newer. Media3 creates an AAC audio file in the shared Ringtones/Mawja folder. The system default is optional and requires user-granted WRITE_SETTINGS special access. Per-SIM selection opens system sound settings because public Android APIs do not expose a per-SIM ringtone setter. Verify the generated file and system picker on a device, including Samsung dual SIM. This work starts from main independently of the Al Jazeera evaluation branch.
 
+## Active SIM and eSIM listing
+
+The Samsung screenshots showed two active eSIM profiles while the old editor displayed generic modem slots. The new editor asks for optional phone-state permission when the user requests active SIMs. It reads the active subscriptions, uses the display name and embedded-SIM type, and offers a save-and-open-settings choice even without permission. It does not assign a SIM ringtone directly.
+
+Source `80f33c7ab7e03b4915fc3cc8d812f9f3e367f07d` passed [Trial run 52062752293](https://github.com/alrasby/Mawja/actions/runs/52062752293). The matching [Trial APK and checksums](https://github.com/alrasby/Mawja/actions/runs/52062752293/artifacts/17956954336) are available for the owner's Samsung retest. Active dual-eSIM listing is pending verification on that handset. No official build or store publication was started.
+
 ## Ringtone editor and SIM selection follow-up
 
 The owner recording showed the previous editor offering system default and settings only. The new assignment menu shows SIM destinations as supported, saves the tone, and gives the selected slot and copyable ringtone title before opening system sound settings. Per-SIM application still happens in Android settings and is unverified on Samsung hardware. Both sliders have one-second controls. The start can also use the Now Playing position. Preview and export share the same audio renderer and 350 ms linear fades.
