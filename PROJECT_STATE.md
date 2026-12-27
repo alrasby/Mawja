@@ -2,6 +2,17 @@
 
 The Now Playing header offers ringtone export for local audio and video on Android 10 and newer. Media3 creates an AAC audio file in the shared Ringtones/Mawja folder. The system default is optional and requires user-granted WRITE_SETTINGS special access. Per-SIM selection opens system sound settings because public Android APIs do not expose a per-SIM ringtone setter. Verify the generated file and system picker on a device, including Samsung dual SIM. This work starts from main independently of the Al Jazeera evaluation branch.
 
+## Ringtone build evidence
+
+| Role | Source and verification |
+| --- | --- |
+| Stable 1.0.2 (62) delivered baseline | [v1.0.2-build62](https://github.com/alrasby/Mawja/tree/v1.0.2-build62), [signed run 50584793483](https://github.com/alrasby/Mawja/actions/runs/50584793483) |
+| Stable maintenance rebuilds | [run 50739699153](https://github.com/alrasby/Mawja/actions/runs/50739699153) and [warning-cleanup run 50746740421](https://github.com/alrasby/Mawja/actions/runs/50746740421) |
+| Initial ringtone export | `0eed99e`, [Debug run 52052406031](https://github.com/alrasby/Mawja/actions/runs/52052406031) |
+| Ringtone selection and preview | `2991b5adb124e1cba03a46e19b4b1d3f6d6c9d2e`, [Trial run 52052972512](https://github.com/alrasby/Mawja/actions/runs/52052972512), [APK and checksums](https://github.com/alrasby/Mawja/actions/runs/52052972512/artifacts/17954180399), [Android test output](https://github.com/alrasby/Mawja/actions/runs/52052972512/artifacts/17953518411) |
+
+The editor selects a start and a 15–30 second duration and uses the same clip for audio-only preview and saved export. It waits for a known duration and declines files shorter than 15 seconds. The Android 15 emulator passed synthetic-media checks for a 15-second audio export and a 30-second video-to-audio export, including MediaStore ringtone registration. Samsung One UI ringtone visibility and independent assignment for SIM 1 and SIM 2 are pending a connected handset with two active SIMs. No official build or store upload was started for this change.
+
 # Official radio player fallbacks
 
 Nogoum FM and Sawt Al Farah show an Arabic or English button in the Radio grid and list to open their official players in the device browser. The original station IDs, URLs and playback routes remain intact. No signed URL or credentials are embedded.
