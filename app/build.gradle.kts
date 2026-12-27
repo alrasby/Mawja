@@ -38,8 +38,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 37
-        versionCode = 62
-        versionName = "1.0.2"
+        versionCode = 63
+        versionName = "1.0.3"
         buildConfigField("String", "AUDIUS_API_KEY", "\"$audiusKey\"")
         buildConfigField("String", "YOUTUBE_DATA_API_KEY", "\"$youtubeDataApiKey\"")
         buildConfigField("String", "YOUTUBE_PLAYER_BASE_URL", "\"$youtubePlayerBaseUrl\"")
