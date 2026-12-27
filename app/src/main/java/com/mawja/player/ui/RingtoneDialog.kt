@@ -1,9 +1,15 @@
 package com.mawja.player.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.pm.PackageManager
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.telephony.TelephonyManager
+import android.telephony.SubscriptionInfo
+import android.telephony.SubscriptionManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
@@ -67,12 +73,15 @@ internal fun RingtoneDialog(
     val scope = rememberCoroutineScope()
     var savedUri by rememberSaveable(source.toString()) { mutableStateOf<String?>(null) }
     var choosingDestination by rememberSaveable { mutableStateOf(false) }
-    var selectedSim by rememberSaveable { mutableLongStateOf(0L) }
-    val showSecondSim = remember(context) {
-        if (Build.VERSION.SDK_INT >= 30) {
-            runCatching { context.getSystemService(TelephonyManager::class.java)?.supportedModemCount }
-                .getOrNull()?.let { it > 1 } ?: true
-        } else true
+    var selectedSim by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeSims by remember { mutableStateOf<List<SubscriptionInfo>?>(null) }
+    var canReadSims by remember { mutableStateOf(false) }
+    fun refreshSims() {
+        canReadSims = context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        activeSims = if (canReadSims) readActiveRingtoneSims(context) else null
+    }
+    val requestSimAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        refreshSims()
     }
     val savedName = ringtoneDisplayTitle(title)
     var busy by remember { mutableStateOf(false) }
@@ -101,6 +110,7 @@ internal fun RingtoneDialog(
     DisposableEffect(lifecycle, source) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) stopPreview()
+            if (event == Lifecycle.Event.ON_RESUME) refreshSims()
         }
         lifecycle.addObserver(observer)
         onDispose {
@@ -165,8 +175,7 @@ internal fun RingtoneDialog(
         }
     }
 
-    fun save(sim: Long) {
-        val default = sim == 0L
+    fun save(default: Boolean, sim: String? = null) {
         selectedSim = sim
         if (busy || !canClip) return
         stopPreview()
@@ -192,7 +201,6 @@ internal fun RingtoneDialog(
                     }
                 } else {
                     message = R.string.ringtone_saved_for_sim
-
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -256,14 +264,12 @@ internal fun RingtoneDialog(
                         context.getSystemService(ClipboardManager::class.java)
                             ?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.ringtone_copy_name), savedName))
                     }) { Text(stringResource(R.string.ringtone_copy_name)) }
-                    if (selectedSim > 0L) {
-                        Text(stringResource(R.string.ringtone_pick_sim_hint, selectedSim))
-                    }
+                    selectedSim?.let { Text(stringResource(R.string.ringtone_actual_sim_hint, it)) }
                     TextButton(onClick = { openSettings(Intent(Settings.ACTION_SOUND_SETTINGS)) }, enabled = !busy) {
                         Text(stringResource(R.string.ringtone_open_settings))
                     }
                 }
-                TextButton(onClick = { choosingDestination = true }, enabled = !busy && canClip) {
+                TextButton(onClick = { refreshSims(); choosingDestination = true }, enabled = !busy && canClip) {
                     Text(stringResource(R.string.ringtone_choose_destination))
                 }
             }
@@ -281,15 +287,36 @@ internal fun RingtoneDialog(
             text = {
                 Column {
                     Text(stringResource(R.string.ringtone_sim_system_note))
-                    for (sim in 1L..(if (showSecondSim) 2L else 1L)) {
+                    if (!canReadSims) {
+                        Text(stringResource(R.string.ringtone_sim_permission_note))
+                        TextButton(onClick = { requestSimAccess.launch(Manifest.permission.READ_PHONE_STATE) }) {
+                            Text(stringResource(R.string.ringtone_show_active_sims))
+                        }
+                    } else if (activeSims.isNullOrEmpty()) {
+                        Text(stringResource(R.string.ringtone_no_active_sims))
+                    }
+                    activeSims.orEmpty().forEach { info ->
+                        val kind = stringResource(if (info.isEmbedded) R.string.ringtone_embedded_sim else R.string.ringtone_physical_sim)
+                        val slot = info.simSlotIndex
+                        val fallback = if (slot >= 0) stringResource(R.string.ringtone_sim_with_slot, kind, slot + 1) else kind
+                        val name = info.displayName?.toString()?.trim().orEmpty()
+                        val label = if (name.isBlank() || name.equals(fallback, ignoreCase = true)) fallback
+                        else stringResource(R.string.ringtone_sim_display, name, fallback)
                         TextButton(onClick = {
-                            choosingDestination = false
-                            save(sim)
-                        }) { Text(stringResource(R.string.ringtone_sim_number, sim)) }
+                            refreshSims()
+                            if (activeSims?.any { it.subscriptionId == info.subscriptionId } == true) {
+                                choosingDestination = false
+                                save(default = false, sim = label)
+                            }
+                        }) { Text(label) }
                     }
                     TextButton(onClick = {
                         choosingDestination = false
-                        save(0L)
+                        save(default = false)
+                    }) { Text(stringResource(R.string.ringtone_save_without_sim)) }
+                    TextButton(onClick = {
+                        choosingDestination = false
+                        save(default = true)
                     }) { Text(stringResource(R.string.ringtone_set_default)) }
                 }
             },
@@ -298,6 +325,19 @@ internal fun RingtoneDialog(
             },
         )
     }
+}
+
+/** The public active list includes enabled eSIM profiles as well as physical subscriptions. */
+@android.annotation.SuppressLint("MissingPermission")
+private fun readActiveRingtoneSims(context: Context): List<SubscriptionInfo>? = try {
+    context.getSystemService(SubscriptionManager::class.java)?.let { manager ->
+        manager.activeSubscriptionInfoList.orEmpty()
+            .sortedWith(compareBy(SubscriptionInfo::getSimSlotIndex, SubscriptionInfo::getSubscriptionId))
+    }
+} catch (_: SecurityException) {
+    null
+} catch (_: UnsupportedOperationException) {
+    null
 }
 
 @Composable

@@ -215,11 +215,18 @@
     <string name="ringtone_start_here">ابدأ من هنا</string>
     <string name="ringtone_saved_name">النغمة المحفوظة: %1$s</string>
     <string name="ringtone_copy_name">نسخ اسم النغمة</string>
-    <string name="ringtone_pick_sim_hint">في إعدادات نغمات الهاتف اختر الشريحة %1$d ثم اختر الاسم المحفوظ.</string>
     <string name="ringtone_open_settings">فتح إعدادات النغمات</string>
     <string name="ringtone_choose_destination">تعيين النغمة…</string>
     <string name="ringtone_sim_system_note">اختر الشريحة هنا، ثم أكمل تعيين النغمة لها في إعدادات الهاتف.</string>
-    <string name="ringtone_sim_number">الشريحة %1$d</string>
     <string name="ringtone_one_second_less">%1$s، إنقاص ثانية</string>
     <string name="ringtone_one_second_more">%1$s، إضافة ثانية</string>
+    <string name="ringtone_actual_sim_hint">في إعدادات نغمات الهاتف اختر %1$s ثم اختر النغمة المحفوظة.</string>
+    <string name="ringtone_sim_permission_note">اسمح بإذن الهاتف لعرض اشتراكات SIM وeSIM النشطة.</string>
+    <string name="ringtone_show_active_sims">عرض الشرائح النشطة</string>
+    <string name="ringtone_no_active_sims">لا تظهر اشتراكات نشطة لموجّه. يمكنك حفظ النغمة واستخدام إعدادات الهاتف.</string>
+    <string name="ringtone_embedded_sim">eSIM</string>
+    <string name="ringtone_physical_sim">SIM</string>
+    <string name="ringtone_sim_with_slot">%1$s %2$d</string>
+    <string name="ringtone_sim_display">%1$s · %2$s</string>
+    <string name="ringtone_save_without_sim">حفظ واختيار الشريحة من إعدادات الهاتف</string>
 </resources>

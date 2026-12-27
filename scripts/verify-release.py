@@ -26,7 +26,7 @@ bundle_permissions={
     node.get(android+"name") for node in manifest if node.tag.startswith("uses-permission")
 }
 allowed_permissions={"android.permission."+name for name in (
-    "INTERNET","WAKE_LOCK","MODIFY_AUDIO_SETTINGS","WRITE_SETTINGS","FOREGROUND_SERVICE",
+    "INTERNET","WAKE_LOCK","MODIFY_AUDIO_SETTINGS","WRITE_SETTINGS","READ_PHONE_STATE","FOREGROUND_SERVICE",
     "FOREGROUND_SERVICE_MEDIA_PLAYBACK","READ_MEDIA_AUDIO","READ_MEDIA_VIDEO",
     "READ_MEDIA_VISUAL_USER_SELECTED","READ_EXTERNAL_STORAGE","ACCESS_NETWORK_STATE")}
 allowed_permissions.add("com.mawja.player.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")

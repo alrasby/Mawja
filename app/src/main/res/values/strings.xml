@@ -215,11 +215,18 @@
     <string name="ringtone_start_here">Start here</string>
     <string name="ringtone_saved_name">Saved ringtone: %1$s</string>
     <string name="ringtone_copy_name">Copy ringtone name</string>
-    <string name="ringtone_pick_sim_hint">In your phone’s ringtone settings, select SIM %1$d and choose the saved name.</string>
     <string name="ringtone_open_settings">Open ringtone settings</string>
     <string name="ringtone_choose_destination">Set ringtone…</string>
     <string name="ringtone_sim_system_note">SIM choices save your selection here. Finish assigning it to that SIM in the phone’s ringtone settings.</string>
-    <string name="ringtone_sim_number">SIM %1$d</string>
     <string name="ringtone_one_second_less">%1$s, subtract one second</string>
     <string name="ringtone_one_second_more">%1$s, add one second</string>
+    <string name="ringtone_actual_sim_hint">In your phone’s ringtone settings, select %1$s and choose the saved ringtone.</string>
+    <string name="ringtone_sim_permission_note">Allow phone access to display your active SIM and eSIM subscriptions.</string>
+    <string name="ringtone_show_active_sims">Show active SIMs</string>
+    <string name="ringtone_no_active_sims">No active SIMs are visible to Mawja. You can still save the tone and use your phone’s settings.</string>
+    <string name="ringtone_embedded_sim">eSIM</string>
+    <string name="ringtone_physical_sim">SIM</string>
+    <string name="ringtone_sim_with_slot">%1$s %2$d</string>
+    <string name="ringtone_sim_display">%1$s · %2$s</string>
+    <string name="ringtone_save_without_sim">Save and choose in phone settings</string>
 </resources>
