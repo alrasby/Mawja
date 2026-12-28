@@ -360,7 +360,6 @@ jobs:
               > "release-report/dependency-$module.txt"
           done
       - name: Verify native library alignment and symbol integrity
-        id: native
         run: |
           set -euo pipefail
           args=(--summary "$GITHUB_STEP_SUMMARY")
@@ -370,16 +369,11 @@ jobs:
             reader=$(find "$ANDROID_HOME/ndk" -path '*/bin/llvm-readelf' -print -quit)
             if [ -n "$reader" ]; then args+=(--readelf "$reader"); fi
           fi
-          python scripts/verify-native-release.py "${args[@]}"
-          known_missing=$(jq -r .knownPrestrippedOnly release-report/native-verification.json)
-          echo "known_missing=$known_missing" >> "$GITHUB_OUTPUT"
-          if [[ "$known_missing" == true ]]; then
-            echo "::warning::FULL native symbols are unavailable for the exact verified pre-stripped AndroidX binaries. Play Console may retain its warning."
-          fi
+          dwarf="$ANDROID_HOME/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-dwarfdump"
+          python scripts/verify-native-release.py "${args[@]}" --dwarfdump "$dwarf"
           symbols=app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
           if [ -f "$symbols" ]; then cp "$symbols" release-report/; fi
       - name: Require complete FULL native debug symbols
-        continue-on-error: ${{ steps.native.outputs.known_missing == 'true' }}
         run: python scripts/verify-native-release.py --require-complete-symbols
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

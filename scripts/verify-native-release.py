@@ -60,7 +60,7 @@ def native_libraries(archive, readelf):
     return libraries
 
 
-def match_symbols(archive, members, libraries, readelf):
+def match_symbols(archive, members, libraries, readelf, dwarfdump=None):
     matches = {}
     for member in members:
         key = re.search(r"(?:^|/)([^/]+/[^/]+\.so)(?:\.(?:dbg|sym))?$", member.filename)
@@ -69,7 +69,15 @@ def match_symbols(archive, members, libraries, readelf):
         key = key[1]
         require(key not in matches, f"Duplicate native symbols: {member.filename}")
         require(key in libraries, f"No shipped library for {member.filename}")
-        metadata = elf_metadata(archive.read(member), readelf)
+        data = archive.read(member)
+        metadata = elf_metadata(data, readelf)
+        if dwarfdump and metadata["debugInfoPresent"]:
+            with tempfile.NamedTemporaryFile() as image:
+                image.write(data)
+                image.flush()
+                result = subprocess.run([dwarfdump, "--verify", image.name], capture_output=True, text=True)
+                require(result.returncode == 0,
+                        f"Invalid DWARF in {member.filename}: {result.stdout[-800:]} {result.stderr[-400:]}")
         require(metadata["buildId"] == libraries[key]["buildId"],
                 f"Build ID mismatch: {member.filename}")
         require(metadata["symbolTablePresent"] or metadata["debugInfoPresent"],
@@ -90,15 +98,24 @@ def inspect(args):
         apk_libraries = native_libraries(apk, readelf)
         libraries = native_libraries(aab, readelf)
         require(apk_libraries == libraries, "APK and AAB native libraries differ")
+        required = {
+            f"{abi}/{lib}"
+            for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            for lib in ("libandroidx.graphics.path.so", "libdatastore_shared_counter.so")
+        }
+        require(required <= libraries.keys(), f"Missing JNI binaries: {sorted(required - libraries.keys())}")
+        for key in required:
+            require(not libraries[key]["debugInfoPresent"], f"DWARF leaked into installed binary: {key}")
         bundled = match_symbols(aab, (
             entry for entry in aab.infolist() if entry.filename.startswith(SYMBOLS_PREFIX)
-        ), libraries, readelf)
+        ), libraries, readelf, args.dwarfdump)
 
     archived = {}
     if args.symbols.is_file():
         with ZipFile(args.symbols) as archive:
             archived = match_symbols(archive, archive.infolist(), libraries, readelf)
-        require(bool(archived), "Native symbols archive contains no verified ELF symbols")
+        require(archived.keys() == libraries.keys(), "Incomplete native symbols archive")
+        require(all(info["debugInfoPresent"] for info in archived.values()), "ZIP lacks FULL debug info")
 
     missing = []
     full = {key for key, info in bundled.items() if info["debugInfoPresent"]}
@@ -166,6 +183,7 @@ def main():
     parser.add_argument("--prestripped", type=Path, default=Path(__file__).with_name("native-prestripped.json"))
     parser.add_argument("--summary", type=Path)
     parser.add_argument("--readelf")
+    parser.add_argument("--dwarfdump", help="Verify the bundled DWARF with the NDK tool")
     parser.add_argument("--require-complete-symbols", action="store_true")
     args = parser.parse_args()
 
