@@ -31,12 +31,20 @@ val releaseSigningReady = File(releaseKeystorePath).isFile && releaseKeystorePas
 android {
     namespace = "com.mawja.player"
     compileSdk = 37
+    ndkVersion = "27.3.13750724"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     sourceSets.getByName("androidTest").assets.directories.add(rootProject.file("scripts/testdata").absolutePath)
 
     defaultConfig {
         applicationId = "com.mawja.player"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
+        externalNativeBuild.cmake.arguments.add("-DANDROID_STL=c++_static")
         targetSdk = 37
         versionCode = 64
         versionName = "1.0.4"
@@ -96,7 +104,8 @@ android {
 
     packaging {
         jniLibs {
-            keepDebugSymbols += setOf(
+            // Project JNI outputs precede the stripped AndroidX AAR copies.
+            pickFirsts += setOf(
                 "**/libandroidx.graphics.path.so",
                 "**/libdatastore_shared_counter.so",
             )
@@ -123,6 +132,11 @@ kotlin {
 }
 
 dependencies {
+    // JNI signatures must track the vendored AndroidX release sources.
+    constraints {
+        implementation("androidx.graphics:graphics-path") { version { strictly("1.0.1") } }
+        implementation("androidx.datastore:datastore-core-android") { version { strictly("1.1.1") } }
+    }
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation("androidx.test:runner:1.6.2")
