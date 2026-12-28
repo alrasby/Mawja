@@ -1,3 +1,9 @@
+# AndroidX native symbols — candidate, not published
+
+At 2901c3ff9e6839e378d07f07ebb4a0dcb5e6ec24 the unsigned local release APK and AAB built with Gradle 9.9.4, NDK r27d and CMake 3.22.1. The original signed 64 had 0/8. The rebuilt AAB has 8/8 FULL symbols with matching Build IDs in both bundle and ZIP. LLVM DWARF verification, exported JNI names versus 64, ELF alignment and APK 16 KiB zipalign passed. Missing symbols, mismatched Build IDs and absent libraries failed negative checks. The resolved dependency inventory did not change. See [source provenance](app/src/main/cpp/README.md).
+
+Local unsigned AAB SHA-256 `369eb102b9b2d540cbc669adf3bed21fa719eae270e0059625ccad9448118359`. The symbols are specific to this build. Rebuild with the upload key, verify the signed artifacts and upgrade from 63, test graphics and preference persistence on Android, then check Play Console. Do not reuse these symbols for the previously delivered 64.
+
 # Native symbol verification in 1.0.4 (64)
 
 The [signed build](https://github.com/alrasby/Mawja/actions/runs/52079609243) passed package verification and the direct Android update from build 63 at `a5a976d56a7958867dcdbbe052ea39931fe192ca`. Both packages use the established upload certificate, passed 16 KiB checks, and contain eight byte-identical, pre-stripped AndroidX libraries across four ABIs. The independent FULL symbol check reported 0/8 and failed. The exact known pre-stripped inputs are explicitly non-blocking for artifact delivery. No genuine native symbol ZIP was generated. R8 mapping is present and its SHA-256 was verified. No Play Console upload was performed. [Native dependency and release evidence](https://github.com/alrasby/Mawja/actions/runs/52079609243/artifacts/17964453377).
