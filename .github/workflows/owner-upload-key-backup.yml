@@ -1,0 +1,75 @@
+name: Owner encrypted upload-key backup
+on:
+  workflow_dispatch:
+    inputs:
+      recovery_recipient:
+        description: Owner-provided public age recovery recipient
+        required: true
+        type: string
+permissions: {}
+jobs:
+  encrypt:
+    if: github.repository == 'alrasby/Mawja' && github.ref == 'refs/heads/main' && github.actor == 'alrasby' && github.triggering_actor == 'alrasby'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify recovery recipient and install pinned age
+        shell: bash
+        env:
+          AGE_RECIPIENT: ${{ inputs.recovery_recipient }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$AGE_RECIPIENT" > "$RUNNER_TEMP/mawja-recipient.txt"
+          cd "$RUNNER_TEMP"
+          printf '%s  %s\n' 37d727f09fe99f9c693be77238e0dc05e4c12fd6ea9dd8b2d4c07de860a0736b mawja-recipient.txt | sha256sum -c
+          curl -fsSL --retry 2 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz -o pinned-age.tar.gz
+          printf '%s  %s\n' 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd pinned-age.tar.gz | sha256sum -c
+          tar -xzf pinned-age.tar.gz age/age
+          age/age -R mawja-recipient.txt -o /dev/null </dev/null
+      - name: Seal upload key and verified recovery details
+        shell: bash
+        env:
+          MAWJA_KEYSTORE_BASE64: ${{ secrets.MAWJA_KEYSTORE_BASE64 }}
+          MAWJA_KEYSTORE_PASSWORD: ${{ secrets.MAWJA_KEYSTORE_PASSWORD }}
+          MAWJA_KEY_ALIAS: ${{ secrets.MAWJA_KEY_ALIAS }}
+          MAWJA_KEY_PASSWORD: ${{ secrets.MAWJA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$MAWJA_KEYSTORE_BASE64"
+          test -n "$MAWJA_KEYSTORE_PASSWORD"
+          export MAWJA_KEY_ALIAS="${MAWJA_KEY_ALIAS:-mawjaUpload}"
+          export MAWJA_KEY_PASSWORD="${MAWJA_KEY_PASSWORD:-$MAWJA_KEYSTORE_PASSWORD}"
+          working=$(mktemp -d /dev/shm/mawja-key.XXXXXXXX)
+          trap 'rm -rf -- "$working"' EXIT
+          printf '%s' "$MAWJA_KEYSTORE_BASE64" | base64 --decode > "$working/mawja-upload.jks"
+          keytool -exportcert -keystore "$working/mawja-upload.jks" -alias "$MAWJA_KEY_ALIAS" \
+            -storepass:env MAWJA_KEYSTORE_PASSWORD -file "$working/upload-cert.der"
+          printf '%s  %s\n' 63d1df1550d1541aaa87f48627c37256e5bac4af4ddfbcf85618da2cdc29c676 "$working/upload-cert.der" | sha256sum -c
+          keytool -certreq -keystore "$working/mawja-upload.jks" -alias "$MAWJA_KEY_ALIAS" \
+            -storepass:env MAWJA_KEYSTORE_PASSWORD -keypass:env MAWJA_KEY_PASSWORD >/dev/null
+          python3 - "$working/signing-details.json" <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          fields = ("MAWJA_KEY_ALIAS", "MAWJA_KEYSTORE_PASSWORD", "MAWJA_KEY_PASSWORD")
+          Path(sys.argv[1]).write_text(json.dumps({field: os.environ[field] for field in fields}) + "\n")
+          PY
+          output="$RUNNER_TEMP/mawja-sealed"
+          mkdir "$output"
+          tar -C "$working" -cf - mawja-upload.jks signing-details.json upload-cert.der |
+            "$RUNNER_TEMP/age/age" -R "$RUNNER_TEMP/mawja-recipient.txt" -o "$output/mawja-signing.tar.age"
+          cd "$output"
+          sha256sum mawja-signing.tar.age > SHA256SUMS.txt
+      - name: Retain only encrypted recovery material
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Mawja-encrypted-upload-key-backup
+          path: |
+            ${{ runner.temp }}/mawja-sealed/mawja-signing.tar.age
+            ${{ runner.temp }}/mawja-sealed/SHA256SUMS.txt
+          retention-days: 1
+          if-no-files-found: error
